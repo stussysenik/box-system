@@ -3,15 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BOX SYSTEM — Playground</title>
+  <title>BOX SYSTEM — Workbench</title>
   <style>
-    /* Reset + base */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; width: 100%; overflow: hidden; }
     body {
-      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
-      background: #0a0a0a;
-      color: #e0e0e0;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+      background: #f5f5f5;
+      color: #1a1a1a;
       font-size: 13px;
       line-height: 1.5;
     }
@@ -19,7 +18,7 @@
     /* Layout */
     .app {
       display: grid;
-      grid-template-rows: 48px 1fr;
+      grid-template-rows: 44px 1fr;
       height: 100vh;
     }
 
@@ -28,38 +27,53 @@
       display: flex;
       align-items: center;
       padding: 0 16px;
-      background: #111;
-      border-bottom: 1px solid #222;
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
       gap: 12px;
     }
     .header h1 {
       font-size: 14px;
-      font-weight: 600;
-      color: #fff;
-      letter-spacing: 0.5px;
+      font-weight: 700;
+      color: #111;
+      letter-spacing: -0.3px;
     }
     .header .tag {
       font-size: 10px;
       padding: 2px 6px;
-      background: #1a3a1a;
-      color: #4ade80;
+      background: #ecfdf5;
+      color: #059669;
       border-radius: 3px;
-      border: 1px solid #2a5a2a;
+      border: 1px solid #a7f3d0;
+      font-weight: 600;
     }
     .header .spacer { flex: 1; }
     .header button {
-      background: #222;
-      color: #ccc;
-      border: 1px solid #333;
-      padding: 4px 12px;
-      border-radius: 4px;
+      background: #f0f0f0;
+      color: #333;
+      border: 1px solid #d0d0d0;
+      padding: 5px 14px;
+      border-radius: 5px;
       cursor: pointer;
       font-family: inherit;
       font-size: 12px;
+      font-weight: 500;
+      transition: background 0.1s;
     }
-    .header button:hover { background: #333; color: #fff; }
-    .header button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
-    .header button.primary:hover { background: #3b82f6; }
+    .header button:hover { background: #e4e4e4; }
+    .header button.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+    .header button.primary:hover { background: #4338ca; }
+
+    /* Functor selector */
+    .functor-select {
+      background: #f0f0f0;
+      color: #333;
+      border: 1px solid #d0d0d0;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
 
     /* Main split */
     .main {
@@ -68,33 +82,32 @@
       overflow: hidden;
     }
 
-    /* Panels */
-    .panel {
+    /* Left panel: editor + terminal */
+    .panel-left {
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      border-right: 1px solid #222;
+      border-right: 1px solid #e0e0e0;
     }
     .panel-header {
-      padding: 8px 12px;
-      background: #111;
-      border-bottom: 1px solid #222;
-      font-size: 11px;
+      padding: 6px 14px;
+      background: #fafafa;
+      border-bottom: 1px solid #e8e8e8;
+      font-size: 10px;
       text-transform: uppercase;
       letter-spacing: 1px;
       color: #888;
+      font-weight: 600;
     }
-    .panel-body { flex: 1; overflow: auto; }
-
-    /* Editor */
+    .editor-wrap { flex: 1; overflow: hidden; }
     .editor {
       width: 100%;
       height: 100%;
-      background: transparent;
-      color: #e0e0e0;
+      background: #fff;
+      color: #1a1a1a;
       border: none;
       resize: none;
-      padding: 12px;
+      padding: 14px;
       font-family: inherit;
       font-size: 13px;
       line-height: 1.6;
@@ -102,7 +115,31 @@
       tab-size: 2;
     }
 
-    /* Preview iframe */
+    /* Live error terminal */
+    .terminal {
+      max-height: 120px;
+      overflow: auto;
+      background: #fafafa;
+      border-top: 1px solid #e8e8e8;
+      padding: 8px 14px;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+    .terminal-line { display: flex; gap: 8px; }
+    .terminal-line .icon { flex-shrink: 0; width: 14px; text-align: center; }
+    .terminal-line.ok { color: #059669; }
+    .terminal-line.err { color: #dc2626; }
+    .terminal-line.warn { color: #d97706; }
+    .terminal-line.info { color: #6b7280; }
+
+    /* Right panel: preview + telemetry */
+    .panel-right {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .preview-wrap { flex: 1; overflow: hidden; position: relative; }
     .preview-frame {
       width: 100%;
       height: 100%;
@@ -110,59 +147,28 @@
       background: #fff;
     }
 
-    /* Telemetry panel */
-    .telemetry {
-      position: fixed;
+    /* Telemetry overlay (inside preview panel) */
+    .telemetry-overlay {
+      position: absolute;
       bottom: 0;
       left: 0;
       right: 0;
-      max-height: 200px;
-      background: #111;
-      border-top: 1px solid #333;
-      overflow: auto;
+      background: rgba(255,255,255,0.95);
+      border-top: 1px solid #e0e0e0;
+      backdrop-filter: blur(4px);
+      padding: 8px 14px;
+      font-size: 11px;
       transform: translateY(100%);
       transition: transform 0.2s;
-      z-index: 100;
+      z-index: 10;
     }
-    .telemetry.open { transform: translateY(0); }
-    .telemetry-header {
-      padding: 8px 12px;
-      background: #1a1a1a;
-      border-bottom: 1px solid #222;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      position: sticky;
-      top: 0;
-    }
-    .telemetry-header .status {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-    }
-    .telemetry-header .status.valid { background: #4ade80; }
-    .telemetry-header .status.invalid { background: #f87171; }
-    .telemetry-body { padding: 12px; }
-    .violation {
-      padding: 6px 10px;
-      margin-bottom: 4px;
-      background: #2a1a1a;
-      border-left: 3px solid #f87171;
-      border-radius: 2px;
-      font-size: 12px;
-    }
-    .violation-overflow { border-left-color: #f59e0b; background: #2a2a1a; }
-
-    /* Functor selector */
-    .functor-select {
-      background: #222;
-      color: #ccc;
-      border: 1px solid #333;
-      padding: 4px 8px;
-      border-radius: 4px;
-      font-family: inherit;
-      font-size: 12px;
-    }
+    .telemetry-overlay.open { transform: translateY(0); }
+    .telemetry-overlay .tel-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .telemetry-overlay .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .telemetry-overlay .dot.ok { background: #22c55e; }
+    .telemetry-overlay .dot.bad { background: #ef4444; }
+    .telemetry-overlay .tel-violation { color: #dc2626; padding: 2px 0; }
+    .telemetry-overlay .tel-json { color: #6b7280; font-size: 10px; white-space: pre-wrap; word-break: break-all; }
 
     /* Demo panel */
     .demo {
@@ -170,22 +176,23 @@
       bottom: 0;
       right: 0;
       width: 50%;
-      max-height: 240px;
-      background: #111;
-      border-top: 1px solid #333;
-      border-left: 1px solid #333;
+      max-height: 260px;
+      background: #fff;
+      border-top: 1px solid #e0e0e0;
+      border-left: 1px solid #e0e0e0;
       overflow: hidden;
       transform: translateY(100%);
       transition: transform 0.25s;
       z-index: 101;
       display: flex;
       flex-direction: column;
+      box-shadow: -4px 0 12px rgba(0,0,0,0.08);
     }
     .demo.open { transform: translateY(0); }
     .demo-header {
-      padding: 8px 12px;
-      background: #1a1a1a;
-      border-bottom: 1px solid #222;
+      padding: 8px 14px;
+      background: #fafafa;
+      border-bottom: 1px solid #e8e8e8;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -194,7 +201,7 @@
     .demo-log {
       flex: 1;
       overflow: auto;
-      padding: 10px 12px;
+      padding: 10px 14px;
       font-size: 12px;
       line-height: 1.7;
     }
@@ -205,20 +212,20 @@
   <div class="app">
     <header class="header">
       <h1>BOX SYSTEM</h1>
-      <span class="tag">playground</span>
+      <span class="tag">workbench</span>
       <div class="spacer"></div>
       <select class="functor-select" id="functor">
         <option value="css">Vanilla CSS</option>
         <option value="tailwind">Tailwind</option>
       </select>
-      <button onclick="window.compile()">Compile</button>
       <button onclick="window.runAudit()">Audit</button>
       <button class="primary" onclick="window.runDemo()">Simulate Bug &amp; Self-Heal</button>
     </header>
     <div class="main">
-      <div class="panel">
+      <!-- Left: editor + live terminal -->
+      <div class="panel-left">
         <div class="panel-header">box.md</div>
-        <div class="panel-body">
+        <div class="editor-wrap">
           <textarea class="editor" id="editor" spellcheck="false">box root { size: 100vw x 100vh; role: container }
 box header { size: auto x 64px; fill: #111111 }
 box sidebar { size: 280px x auto; fill: #1a1a1a }
@@ -238,29 +245,30 @@ at mobile(768px) {
   header => fill top
 }</textarea>
         </div>
+        <div class="terminal" id="terminal"></div>
       </div>
-      <div class="panel">
-        <div class="panel-header">Preview</div>
-        <div class="panel-body">
+      <!-- Right: preview + telemetry overlay -->
+      <div class="panel-right">
+        <div class="panel-header">Live Preview</div>
+        <div class="preview-wrap">
           <iframe class="preview-frame" id="preview"></iframe>
+          <div class="telemetry-overlay" id="telemetry-overlay">
+            <div class="tel-row">
+              <div class="dot ok" id="tel-dot"></div>
+              <span id="tel-title" style="font-weight:600">No audit run</span>
+            </div>
+            <div id="tel-body"></div>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="telemetry" id="telemetry">
-    <div class="telemetry-header">
-      <div class="status valid" id="telemetry-status"></div>
-      <span id="telemetry-title">Telemetry</span>
-    </div>
-    <div class="telemetry-body" id="telemetry-body"></div>
-  </div>
-
-  <!-- Demo panel: shows the AI self-correction loop -->
+  <!-- Demo panel -->
   <div class="demo" id="demo">
     <div class="demo-header">
-      <span style="color:#a78bfa;font-weight:600">Self-Correction Loop</span>
-      <span style="color:#666;font-size:11px">emit → verify → telemetry → fix → verify</span>
+      <span style="color:#4f46e5;font-weight:600">Self-Correction Loop</span>
+      <span style="color:#999;font-size:11px">emit → verify → telemetry → fix → verify</span>
     </div>
     <div class="demo-log" id="demo-log"></div>
   </div>

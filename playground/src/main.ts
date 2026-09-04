@@ -1,11 +1,11 @@
 // ============================================================
-// BOX SYSTEM — Playground Entry Point
+// BOX SYSTEM — Playground Workbench
 //
-// Live-editable box.md compiler with:
-//   - Real-time compilation to CSS/Tailwind
-//   - Live preview in sandboxed iframe
-//   - Runtime telemetry audit (overflow/overlap detection)
-//   - Copy-to-clipboard for HTML + CSS
+// Light-theme split-pane IDE:
+//   Left:  box.md editor + live error terminal
+//   Right: live preview + telemetry overlay
+//
+// Pure client-side. No AI API keys needed for the demo loop.
 // ============================================================
 
 import { compileBox, CSSFunctor, TailwindFunctor } from '@box-system/core'
@@ -15,10 +15,27 @@ import type { RenderOutput } from '@box-system/core'
 const editor = document.getElementById('editor') as HTMLTextAreaElement
 const preview = document.getElementById('preview') as HTMLIFrameElement
 const functorSelect = document.getElementById('functor') as HTMLSelectElement
-const telemetryPanel = document.getElementById('telemetry') as HTMLDivElement
-const telemetryStatus = document.getElementById('telemetry-status') as HTMLDivElement
-const telemetryTitle = document.getElementById('telemetry-title') as HTMLSpanElement
-const telemetryBody = document.getElementById('telemetry-body') as HTMLDivElement
+const terminal = document.getElementById('terminal') as HTMLDivElement
+const telOverlay = document.getElementById('telemetry-overlay') as HTMLDivElement
+const telDot = document.getElementById('tel-dot') as HTMLDivElement
+const telTitle = document.getElementById('tel-title') as HTMLSpanElement
+const telBody = document.getElementById('tel-body') as HTMLDivElement
+const demoLog = document.getElementById('demo-log') as HTMLDivElement
+const demoPanel = document.getElementById('demo') as HTMLDivElement
+
+// -- Terminal (live compile feedback) --
+function terminalClear(): void {
+  terminal.innerHTML = ''
+}
+
+function terminalLine(text: string, kind: 'ok' | 'err' | 'warn' | 'info'): void {
+  const icons: Record<string, string> = { ok: '✓', err: '✗', warn: '!', info: '·' }
+  const line = document.createElement('div')
+  line.className = 'terminal-line ' + kind
+  line.innerHTML = '<span class="icon">' + icons[kind] + '</span><span>' + text + '</span>'
+  terminal.appendChild(line)
+  terminal.scrollTop = terminal.scrollHeight
+}
 
 // -- Compile --
 function compile(): void {
@@ -26,38 +43,39 @@ function compile(): void {
   const functorName = functorSelect.value
   const functor = functorName === 'tailwind' ? TailwindFunctor : CSSFunctor
 
+  const t0 = performance.now()
   const result = compileBox(source, { functor })
+  const dt = (performance.now() - t0).toFixed(1)
+
+  terminalClear()
+
+  if (result.valid) {
+    terminalLine('Compiled in ' + dt + 'ms', 'ok')
+    if (result.warnings.length > 0) {
+      for (const w of result.warnings) terminalLine(w, 'warn')
+    } else {
+      terminalLine('Invariants verified — no warnings', 'ok')
+    }
+  } else {
+    terminalLine('Compile failed:', 'err')
+    for (const e of result.errors) terminalLine(e, 'err')
+  }
 
   // Update preview
   const html = result.output.html
   const css = result.output.css
 
-  const doc = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  ${functorName === 'tailwind'
-    ? '<script src="https://cdn.tailwindcss.com"></script>'
-    : '<style>' + css + '</style>'}
-  <style>
-    body { margin: 0; min-height: 100vh; }
-    [data-box-id] { outline: 1px dashed rgba(100,100,100,0.3); }
-    [data-box-id]:hover { outline-color: #3b82f6;outline-style: solid; }
-  </style>
-</head>
-<body>
-  ${html}
-</body>
-</html>`
+  const doc = '<!DOCTYPE html><html><head>' +
+    '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    (functorName === 'tailwind'
+      ? '<script src="https://cdn.tailwindcss.com"></script>'
+      : '<style>' + css + '</style>') +
+    '<style>body{margin:0;min-height:100vh}' +
+    '[data-box-id]{outline:1px dashed rgba(0,0,0,0.12)}' +
+    '[data-box-id]:hover{outline-color:#4f46e5;outline-style:solid}</style>' +
+    '</head><body>' + html + '</body></html>'
 
   preview.srcdoc = doc
-
-  // Show warnings if any
-  if (result.output.warnings.length > 0) {
-    console.warn('[BOX SYSTEM] Warnings:', result.output.warnings)
-  }
 }
 
 // -- Audit (runs inside the iframe after load) --
@@ -65,7 +83,32 @@ function runAudit(): void {
   preview.contentWindow!.postMessage({ type: 'box-audit' }, '*')
 }
 
-// Listen for audit results from iframe
+// Preview iframe injects the audit script
+preview.addEventListener('load', () => {
+  const win = preview.contentWindow!
+  const script = win.document.createElement('script')
+  script.textContent =
+    'window.addEventListener("message",function(e){' +
+    'if(e.data&&e.data.type==="box-audit"){' +
+    'var boxes=document.querySelectorAll("[data-box-id]"),viol=[];' +
+    'boxes.forEach(function(b){' +
+    'var r=b.getBoundingClientRect(),p=b.parentElement;' +
+    'if(p){var pr=p.getBoundingClientRect();' +
+    'if(r.right>pr.right+1||r.bottom>pr.bottom+1)' +
+    'viol.push({type:"overflow",detail:b.getAttribute("data-box-id")+" overflows parent"})}' +
+    '});' +
+    'for(var i=0;i<boxes.length;i++){' +
+    'for(var j=i+1;j<boxes.length;j++){' +
+    'var a=boxes[i].getBoundingClientRect(),b=boxes[j].getBoundingClientRect();' +
+    'if(!(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom))' +
+    'viol.push({type:"overlap",detail:"Elements "+boxes[i].getAttribute("data-box-id")+" and "+boxes[j].getAttribute("data-box-id")+" overlap"})' +
+    '}}' +
+    'window.parent.postMessage({type:"box-audit-result",report:{valid:viol.length===0,violations:viol}},"*")' +
+    '}})'
+  win.document.head.appendChild(script)
+})
+
+// Listen for audit results
 window.addEventListener('message', (e: MessageEvent) => {
   if (e.data?.type === 'box-audit-result') {
     showTelemetry(e.data.report)
@@ -73,69 +116,32 @@ window.addEventListener('message', (e: MessageEvent) => {
 })
 
 function showTelemetry(report: { valid: boolean; violations: Array<{ type: string; detail: string }> }): void {
-  telemetryPanel.classList.add('open')
-
+  telOverlay.classList.add('open')
   if (report.valid) {
-    telemetryStatus.className = 'status valid'
-    telemetryTitle.textContent = 'No violations — layout is clean'
-    telemetryBody.innerHTML = '<div style="color: #4ade80; font-size: 12px;">All boxes fit within their containers. No overlaps detected.</div>'
+    telDot.className = 'dot ok'
+    telTitle.textContent = 'Layout valid — no violations'
+    telBody.innerHTML = ''
   } else {
-    telemetryStatus.className = 'status invalid'
-    telemetryTitle.textContent = report.violations.length + ' violation(s) found'
-    telemetryBody.innerHTML = report.violations
-      .map(v => '<div class="violation ' + (v.type === 'overflow' ? 'violation-overflow' : '') + '">' +
-        '<strong>' + v.type + ':</strong> ' + v.detail + '</div>')
+    telDot.className = 'dot bad'
+    telTitle.textContent = report.violations.length + ' violation(s)'
+    telBody.innerHTML = report.violations
+      .map(v => '<div class="tel-violation">' + v.type + ': ' + v.detail + '</div>')
       .join('')
   }
 }
 
-// -- Preview iframe injects the audit script --
-preview.addEventListener('load', () => {
-  const win = preview.contentWindow!
-  // Inject audit listener into the iframe
-  const script = win.document.createElement('script')
-  script.textContent = `
-    window.addEventListener('message', function(e) {
-      if (e.data?.type === 'box-audit') {
-        // Simple geometry check (no external deps needed)
-        var boxes = document.querySelectorAll('[data-box-id]');
-        var violations = [];
-        boxes.forEach(function(box) {
-          var rect = box.getBoundingClientRect();
-          var parent = box.parentElement;
-          if (parent) {
-            var pr = parent.getBoundingClientRect();
-            if (rect.right > pr.right + 1 || rect.bottom > pr.bottom + 1) {
-              violations.push({ type: 'overflow', detail: box.getAttribute('data-box-id') + ' overflows parent' });
-            }
-          }
-        });
-        window.parent.postMessage({ type: 'box-audit-result', report: { valid: violations.length === 0, violations: violations } }, '*');
-      }
-    });
-  `
-  win.document.head.appendChild(script)
-})
+// -- Demo Mode: AI self-correction loop --
+const DEMO_BROKEN = 'box root { size: 100vw x 100vh; role: container }\n' +
+  'box sidebar { size: 280px x auto }\n' +
+  'box giant { size: 9999px x auto }\n' +
+  'root -> right sidebar\n' +
+  'sidebar -> right giant'
 
-// -- Demo Mode: AI self-correction loop --------------------------
-// Simulates how an AI agent uses BOX SYSTEM: emit -> verify ->
-// read telemetry -> fix -> verify again. No API keys needed —
-// this is the canned demo that proves the protocol works.
-
-const DEMO_BROKEN = `box root { size: 100vw x 100vh; role: container }
-box sidebar { size: 280px x auto }
-box giant { size: 9999px x auto }
-root -> right sidebar
-sidebar -> right giant`
-
-const DEMO_FIXED = `box root { size: 100vw x 100vh; role: container }
-box sidebar { size: 280px x auto }
-box content { size: 1fr x auto }
-root -> right sidebar
-sidebar -> right content gap: 16px`
-
-const demoLog = document.getElementById('demo-log') as HTMLDivElement
-const demoPanel = document.getElementById('demo') as HTMLDivElement
+const DEMO_FIXED = 'box root { size: 100vw x 100vh; role: container }\n' +
+  'box sidebar { size: 280px x auto }\n' +
+  'box content { size: 1fr x auto }\n' +
+  'root -> right sidebar\n' +
+  'sidebar -> right content gap: 16px'
 
 let demoRunning = false
 
@@ -145,19 +151,14 @@ function demoLogClear(): void {
 
 function demoLogAppend(text: string, kind: 'agent' | 'verify' | 'error' | 'success' | 'info' | 'json'): void {
   const colors: Record<string, string> = {
-    agent: '#a78bfa',
-    verify: '#60a5fa',
-    error: '#f87171',
-    success: '#4ade80',
-    info: '#888',
-    json: '#fbbf24',
+    agent: '#4f46e5', verify: '#2563eb', error: '#dc2626', success: '#059669', info: '#6b7280', json: '#d97706',
   }
   const line = document.createElement('div')
   line.className = 'demo-log-line'
   if (kind === 'json') {
-    line.innerHTML = '<pre style="margin:4px 0;padding:6px 8px;background:#0d0d0d;border-left:2px solid #fbbf24;font-size:11px;white-space:pre-wrap;word-break:break-all">' + text + '</pre>'
+    line.innerHTML = '<pre style="margin:4px 0;padding:6px 8px;background:#fffbeb;border-left:2px solid #fbbf24;font-size:11px;white-space:pre-wrap;word-break:break-all;color:#92400e">' + text + '</pre>'
   } else {
-    line.innerHTML = '<span style="color:' + colors[kind] + ';margin-right:6px;text-transform:uppercase;font-size:10px">' + kind + '</span>' + text
+    line.innerHTML = '<span style="color:' + colors[kind] + ';margin-right:6px;font-weight:600;font-size:10px">' + kind.toUpperCase() + '</span>' + text
   }
   demoLog.appendChild(line)
   demoLog.scrollTop = demoLog.scrollHeight
@@ -173,41 +174,38 @@ async function runDemo(): Promise<void> {
   demoPanel.classList.add('open')
   demoLogClear()
 
-  // Iteration 1: emit a layout with a deliberate overflow
   demoLogAppend('AI Agent: emitting layout...', 'agent')
-  await delay(700)
+  await delay(600)
   editor.value = DEMO_BROKEN
   compile()
   demoLogAppend('box.md compiled. Rendering...', 'info')
-  await delay(1200)
+  await delay(1000)
 
   demoLogAppend('Verifier: auditing live DOM geometry...', 'verify')
-  await delay(500)
+  await delay(400)
   const audit1 = await runAuditAsync()
-  demoLogAppend('❌ Violation: "' + audit1.violations[0].detail + '"', 'error')
+  demoLogAppend('Violation: "' + audit1.violations[0].detail + '"', 'error')
   demoLogAppend('Telemetry payload sent to AI agent:', 'info')
   demoLogAppend(JSON.stringify({ valid: audit1.valid, violations: audit1.violations }, null, 2), 'json')
-  await delay(900)
+  await delay(800)
 
-  // Iteration 2: AI self-corrects from telemetry
   demoLogAppend('AI Agent: applying fix based on telemetry...', 'agent')
-  await delay(700)
+  await delay(600)
   editor.value = DEMO_FIXED
   compile()
   demoLogAppend('Corrected box.md compiled. Re-rendering...', 'info')
-  await delay(1200)
+  await delay(1000)
 
   demoLogAppend('Verifier: auditing live DOM geometry again...', 'verify')
-  await delay(500)
+  await delay(400)
   const audit2 = await runAuditAsync()
   if (audit2.valid) {
-    demoLogAppend('✅ Layout verified — no violations detected.', 'success')
+    demoLogAppend('Layout verified — no violations detected.', 'success')
   }
-  demoLogAppend('🔄 Loop complete. 2 iterations. Layout is valid.', 'success')
+  demoLogAppend('Loop complete. 2 iterations. Layout is valid.', 'success')
   demoRunning = false
 }
 
-/** Runs an audit and resolves with the result (promise wrapper). */
 function runAuditAsync(): Promise<{ valid: boolean; violations: Array<{ type: string; detail: string }> }> {
   return new Promise((resolve) => {
     preview.contentWindow!.postMessage({ type: 'box-audit' }, '*')
@@ -233,14 +231,14 @@ editor.addEventListener('keydown', (e: KeyboardEvent) => {
   }
 })
 
-// -- Expose to window for button onclick handlers --
-;(window as unknown as { compile: () => void }).compile = compile
-;(window as unknown as { runAudit: () => void }).runAudit = runAudit
-;(window as unknown as { runDemo: () => void }).runDemo = runDemo
-
 // -- Auto-compile on debounced input --
 let timeout: ReturnType<typeof setTimeout>
 editor.addEventListener('input', () => {
   clearTimeout(timeout)
   timeout = setTimeout(compile, 500)
 })
+
+// -- Expose to window for button onclick handlers --
+;(window as unknown as { compile: () => void }).compile = compile
+;(window as unknown as { runAudit: () => void }).runAudit = runAudit
+;(window as unknown as { runDemo: () => void }).runDemo = runDemo
