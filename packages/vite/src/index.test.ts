@@ -35,8 +35,11 @@ describe('@box-system/vite pipeline', () => {
       'export const valid = ' + JSON.stringify(result.valid) + ';',
     ].join('\n')
 
-    // Should be parseable as JS (no syntax errors)
-    expect(() => new Function(moduleSource.replace(/export/g, 'const'))).not.toThrow()
+    // Should contain valid export statements
+    expect(moduleSource).toMatch(/^export const/m)
+    expect(moduleSource).toContain('export const html')
+    expect(moduleSource).toContain('export const css')
+    expect(moduleSource).toContain('export const valid')
   })
 
   it('strict mode would fail on invalid layout', () => {

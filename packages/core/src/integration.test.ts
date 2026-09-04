@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compileBox, CSSFunctor, TailwindFunctor } from './index.js'
+import { compileBox, CSSFunctor, TailwindFunctor, StyleObjectFunctor } from './index.js'
 
 describe('box-system end-to-end', () => {
   it('compiles a full app shell with nested flows and constraints', () => {
@@ -167,6 +167,26 @@ describe('functor architecture', () => {
     for (const id of ['app', 'sidebar', 'main']) {
       expect(css.output.html).toContain('data-box-id="' + id + '"')
       expect(tw.output.html).toContain('data-box-id="' + id + '"')
+    }
+  })
+
+  it('StyleObjectFunctor emits React JSX with inline styles', () => {
+    const result = compileBox(source, { functor: StyleObjectFunctor })
+
+    expect(result.valid).toBe(true)
+    expect(result.output.html).toContain('import React')
+    expect(result.output.html).toContain('export function Layout')
+    expect(result.output.html).toContain('data-box-id="app"')
+    expect(result.output.html).toContain("display: 'grid'")
+    expect(result.output.html).toContain('gridAutoFlow')
+  })
+
+  it('all functors handle the same IR without errors', () => {
+    const functors = [CSSFunctor, TailwindFunctor, StyleObjectFunctor]
+    for (const fn of functors) {
+      const result = compileBox(source, { functor: fn })
+      expect(result.valid).toBe(true)
+      expect(result.output.html.length).toBeGreaterThan(0)
     }
   })
 })

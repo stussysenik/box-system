@@ -15,6 +15,7 @@ export { buildIR } from './ir-builder.js'
 // Functors — swap these to target different CSS libraries
 export { CSSFunctor } from './functor-css.js'
 export { TailwindFunctor } from './functor-tailwind.js'
+export { StyleObjectFunctor } from './functor-style-object.js'
 
 // Types
 export type * from './types.js'
