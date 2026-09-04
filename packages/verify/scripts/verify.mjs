@@ -1,103 +1,91 @@
 #!/usr/bin/env node
 // ============================================================
-// BOX SYSTEM — CLI Verification Script
+// BOX SYSTEM — CLI verifier
+// Usage: box-verify <file.boxmd> [--width W] [--height H]
 //
-// Usage:
-//   node scripts/verify.mjs <file.box>
-//   node scripts/verify.mjs <file.box> --viewport 375x812
-//   node scripts/verify.mjs <file.box> --json
-//
-// Exit codes:
-//   0 = layout valid
-//   1 = violations found
-//   2 = compile error
+// Reads a box.md file, runs the headless verification loop, and
+// prints the report as JSON. Exit code 0 if the layout is valid,
+// 1 if any violations were found (suitable for CI gating).
 // ============================================================
 
-import { readFileSync } from 'node:fs'
-import { compileBox, CSSFunctor, TailwindFunctor, StyleObjectFunctor } from '@box-system-core'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 
-const args = process.argv.slice(2)
-const file = args[0]
+// Resolve the built package entry relative to this script's location.
+// scripts/verify.mjs -> dist/index.js
+const here = dirname(fileURLToPath(import.meta.url))
+const distEntry = join(here, '..', 'dist', 'index.js')
+
+const { verifyLayout, BrowserUnavailableError } = await import(distEntry)
+
+function parseArgs(argv) {
+  const args = argv.slice(2)
+  const file = args.find((a) => !a.startsWith('--'))
+  const width = args.indexOf('--width')
+  const height = args.indexOf('--height')
+  return {
+    file,
+    viewport: {
+      width: width !== -1 ? Number(args[width + 1]) : undefined,
+      height: height !== -1 ? Number(args[height + 1]) : undefined,
+    },
+  }
+}
+
+const { file, viewport: viewportArg } = parseArgs(process.argv)
 
 if (!file) {
-  console.error('Usage: verify.mjs <file.box> [--functor css|tailwind|react] [--viewport WxH] [--json]')
+  console.error('Usage: box-verify <file.boxmd> [--width W] [--height H]')
+  console.error('Verifies a box.md layout renders without overflow or overlap.')
   process.exit(2)
 }
 
-// Parse options
-const functorArg = args.indexOf('--functor')
-const functor = functorArg !== -1 ? args[functorArg + 1] : 'css'
+const source = await readFile(resolve(file), 'utf8')
 
-const viewportArg = args.indexOf('--viewport')
-const viewport = viewportArg !== -1
-  ? (() => {
-      const [w, h] = args[viewportArg + 1].split('x').map(Number)
-      return { width: w, height: h }
-    })()
-  : { width: 1280, height: 720 }
+const viewport = {
+  width: viewportArg.width ?? 1280,
+  height: viewportArg.height ?? 800,
+}
 
-const asJson = args.includes('--json')
-
-// Select functor
-const functors = { css: CSSFunctor, tailwind: TailwindFunctor, react: StyleObjectFunctor }
-const selectedFunctor = functors[functor] ?? CSSFunctor
-
-// Read + compile
-const source = readFileSync(file, 'utf-8')
-const result = compileBox(source, { functor: selectedFunctor })
-
-if (!result.valid) {
-  if (asJson) {
-    console.log(JSON.stringify({ valid: false, errors: result.errors }, null, 2))
-  } else {
-    console.error('COMPILE ERRORS:')
-    for (const e of result.errors) {
-      console.error('  - ' + e)
-    }
+let result
+try {
+  result = await verifyLayout({ boxmd: source, viewport })
+} catch (err) {
+  if (err instanceof BrowserUnavailableError) {
+    console.error('ERROR: ' + err.message)
+    process.exit(2)
   }
-  process.exit(2)
+  throw err
 }
 
-// Output
-if (asJson) {
-  console.log(JSON.stringify({
-    valid: true,
-    functor,
-    html: result.output.html,
-    css: result.output.css,
-    warnings: result.output.warnings,
-    ir: {
-      nodeCount: countNodes(result.ir.root),
-      maxDepth: maxDepth(result.ir.root),
+const output = {
+  valid: result.valid,
+  viewport,
+  violationCount: result.violations.length,
+  violations: result.violations.map((v) => ({
+    type: v.type,
+    element: v.element,
+    detail: v.detail,
+  })),
+  suggestions: result.suggestions.map((s) => ({
+    kind: s.kind,
+    element: s.element,
+    problem: s.problem,
+    instruction: s.instruction,
+  })),
+  elements: result.report.elements.map((e) => ({
+    id: e.id,
+    rect: {
+      x: e.boundingRect.x,
+      y: e.boundingRect.y,
+      width: e.boundingRect.width,
+      height: e.boundingRect.height,
     },
-  }, null, 2))
-} else {
-  console.log('COMPILE OK')
-  console.log('Functor: ' + functor)
-  console.log('Viewport: ' + viewport.width + 'x' + viewport.height)
-  console.log('Nodes: ' + countNodes(result.ir.root))
-  console.log('')
-  console.log('--- HTML ---')
-  console.log(result.output.html)
-  console.log('')
-  console.log('--- CSS ---')
-  console.log(result.output.css)
-  if (result.output.warnings.length > 0) {
-    console.log('')
-    console.log('--- Warnings ---')
-    for (const w of result.output.warnings) {
-      console.log('  ! ' + w)
-    }
-  }
+  })),
 }
 
-function countNodes(node) {
-  let n = 1
-  for (const c of node.children) n += countNodes(c)
-  return n
-}
+console.log(JSON.stringify(output, null, 2))
 
-function maxDepth(node) {
-  if (node.children.length === 0) return 0
-  return 1 + Math.max(...node.children.map(maxDepth))
-}
+process.exit(result.valid ? 0 : 1)

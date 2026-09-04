@@ -1,143 +1,97 @@
 // ============================================================
 // BOX SYSTEM — Core Verification Loop
+// Ties the compiler + telemetry auditor into a single
+// headless-browser feedback loop an AI agent can self-correct
+// against.
+//
+// Pipeline: box.md -> compile -> render in headless Chromium
+// -> audit DOM telemetry -> derive fix suggestions.
 // ============================================================
 
-import { compileBox, CSSFunctor } from '@box-system/core'
-import type { OutputFunctor, RenderOutput } from '@box-system/core'
-import { generateSuggestions } from './suggestions.js'
-
-export interface VerifyOptions {
-  /** box.md source text */
-  readonly boxmd: string
-  /** Output functor. Default: CSSFunctor */
-  readonly functor?: OutputFunctor<RenderOutput>
-  /** Viewport to render at. Default: {width: 1280, height: 720} */
-  readonly viewport?: { readonly width: number; readonly height: number }
-}
-
-export interface VerifyResult {
-  readonly valid: boolean
-  readonly compileValid: boolean
-  readonly violations: ReadonlyArray<Violation>
-  readonly suggestions: ReadonlyArray<string>
-  readonly html: string
-  readonly css: string
-  readonly viewport: { readonly width: number; readonly height: number }
-  readonly timing: {
-    readonly compileMs: number
-    readonly auditMs: number
-    readonly totalMs: number
-  }
-}
-
-export interface Violation {
-  readonly type: 'overflow' | 'overlap' | 'clip'
-  readonly element: string
-  readonly detail: string
-}
+import { compileBox } from '@box-system/core'
+import { deriveSuggestions } from './suggestions.js'
+import { renderAndAudit } from './browser.js'
+import { DEFAULT_VIEWPORT } from './types.js'
+import type { VerifyOptions, VerifyResult } from './types.js'
 
 /**
- * Verifies a box.md layout by compiling it and auditing
- * the rendered DOM for structural violations.
+ * Compiles a box.md source, renders it in a headless browser,
+ * audits the rendered DOM for layout violations, and returns a
+ * structured report with human-readable fix suggestions.
+ *
+ * This is the "proof milestone" function: it demonstrates that an
+ * AI can generate box.md, compile it, render it, detect layout
+ * errors via DOM telemetry, and self-correct from the suggestions.
+ *
+ * @param options.boxmd     Raw box.md source text (required).
+ * @param options.functor   Optional functor override (default: vanilla CSS).
+ * @param options.viewport  Optional viewport size (default: 1280x800).
+ * @returns A VerifyResult with validity, report, violations, and suggestions.
+ *
+ * @throws BrowserUnavailableError only if the source compiled but
+ *         playwright-core is not installed. A compile failure never
+ *         throws — it is reported via result.valid === false.
  */
 export async function verifyLayout(options: VerifyOptions): Promise<VerifyResult> {
-  const functor = options.functor ?? CSSFunctor
-  const viewport = options.viewport ?? { width: 1280, height: 720 }
+  const viewport = options.viewport ?? DEFAULT_VIEWPORT
 
-  const t0 = performance.now()
-  const compiled = compileBox(options.boxmd, { functor })
-  const compileMs = performance.now() - t0
+  // Stage 1: Compile box.md -> HTML + CSS.
+  const compiled = compileBox(options.boxmd, options.functor ? { functor: options.functor } : {})
 
-  const t1 = performance.now()
-  let violations: Violation[] = []
-
-  if (compiled.valid) {
-    violations = await runBrowserAudit(compiled.output.html, compiled.output.css, viewport)
+  // If the compiler rejected the source, report it without launching
+  // a browser — there is nothing renderable to audit.
+  if (!compiled.valid) {
+    return {
+      valid: false,
+      report: emptyReport(viewport),
+      violations: [],
+      suggestions: derivedCompileErrors(compiled.errors),
+      html: compiled.output.html,
+      css: compiled.output.css,
+      compileErrors: compiled.errors,
+    }
   }
 
-  const auditMs = performance.now() - t1
-  const suggestions = generateSuggestions(violations, compiled.document)
+  // Stage 2: Render in a headless browser and audit live geometry.
+  const report = await renderAndAudit(compiled.output.html, compiled.output.css, viewport)
+
+  // Stage 3: Derive actionable fix instructions from violations.
+  const suggestions = [
+    ...deriveSuggestions(report.violations),
+    ...derivedCompileErrors(compiled.errors),
+  ]
 
   return {
-    valid: compiled.valid && violations.length === 0,
-    compileValid: compiled.valid,
-    violations,
+    valid: report.valid && compiled.valid,
+    report,
+    violations: report.violations,
     suggestions,
     html: compiled.output.html,
     css: compiled.output.css,
-    viewport,
-    timing: {
-      compileMs: Math.round(compileMs * 100) / 100,
-      auditMs: Math.round(auditMs * 100) / 100,
-      totalMs: Math.round((compileMs + auditMs) * 100) / 100,
-    },
+    compileErrors: compiled.errors,
   }
 }
 
-async function runBrowserAudit(
-  html: string,
-  css: string,
-  viewport: { width: number; height: number },
-): Promise<Violation[]> {
-  try {
-    const pw = await import('playwright-core')
-    const browser = await pw.chromium.launch()
-    try {
-      const context = await browser.newContext({ viewport })
-      try {
-        const page = await context.newPage()
-        try {
-          const fullHTML = '<!DOCTYPE html><html><head><style>' + css + '</style></head><body>' + html + '</body></html>'
-          await page.setContent(fullHTML)
-
-          const result = await page.evaluate(() => {
-            const boxes = Array.from(document.querySelectorAll('[data-box-id]'))
-            const violations: Array<{ type: string; element: string; detail: string }> = []
-
-            for (const box of boxes) {
-              const rect = box.getBoundingClientRect()
-              const parent = box.parentElement
-              if (!parent) continue
-              const pr = parent.getBoundingClientRect()
-
-              if (rect.right > pr.right + 1 || rect.bottom > pr.bottom + 1) {
-                violations.push({
-                  type: 'overflow',
-                  element: box.getAttribute('data-box-id')!,
-                  detail: 'Element extends beyond parent boundary',
-                })
-              }
-            }
-
-            for (let i = 0; i < boxes.length; i++) {
-              for (let j = i + 1; j < boxes.length; j++) {
-                const a = boxes[i]!.getBoundingClientRect()
-                const b = boxes[j]!.getBoundingClientRect()
-                if (!(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom)) {
-                  violations.push({
-                    type: 'overlap',
-                    element: boxes[i]!.getAttribute('data-box-id')!,
-                    detail: 'Elements ' + boxes[i]!.getAttribute('data-box-id') + ' and ' + boxes[j]!.getAttribute('data-box-id') + ' overlap',
-                  })
-                }
-              }
-            }
-
-            return violations
-          })
-
-          return result as Violation[]
-        } finally {
-          await page.close()
-        }
-      } finally {
-        await context.close()
-      }
-    } finally {
-      await browser.close()
-    }
-  } catch {
-    // Playwright not installed or launch failed — skip runtime audit
-    return []
+/** A neutral empty report used when compilation fails before render. */
+function emptyReport(viewport: { width: number; height: number }) {
+  return {
+    timestamp: Date.now(),
+    viewport,
+    elements: [],
+    violations: [],
+    valid: true,
   }
+}
+
+/**
+ * Surfaces compile-stage warnings/errors as suggestions so the
+ * agent gets a unified list of things to fix regardless of stage.
+ */
+function derivedCompileErrors(errors: ReadonlyArray<string>) {
+  return errors.map((message) => ({
+    kind: 'clip' as const,
+    element: '__compile__',
+    problem: message,
+    instruction: 'Fix the box.md syntax/structure error above, then re-verify.',
+  }))
 }
