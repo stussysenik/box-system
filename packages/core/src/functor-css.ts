@@ -77,14 +77,18 @@ function generateNodeCSS(node: LayoutNode): string {
     lines.push('  display: grid;')
     lines.push('  box-sizing: border-box;')
 
-    if (node.layout.placement === 'flow' && node.layout.direction) {
-      lines.push('  grid-auto-flow: ' + node.layout.direction + ';')
-      const trackProp = node.layout.direction === 'row' ? 'grid-auto-columns' : 'grid-auto-rows'
-      const tracks = node.children.map(c => sizingToCSS(node.layout.direction === 'row' ? c.sizing.width : c.sizing.height))
+    // Flow direction: prefer parent's own layout, fall back to children
+    const flowDir = node.layout.direction ?? node.children.find(c => c.layout.direction)?.layout.direction
+    if (flowDir) {
+      lines.push('  grid-auto-flow: ' + flowDir + ';')
+      const trackProp = flowDir === 'row' ? 'grid-auto-columns' : 'grid-auto-rows'
+      const tracks = node.children.map(c => sizingToCSS(flowDir === 'row' ? c.sizing.width : c.sizing.height))
       lines.push('  ' + trackProp + ': ' + tracks.join(' ') + ';')
-      if (node.layout.gap && node.layout.gap > 0) {
-        lines.push('  gap: ' + node.layout.gap + 'px;')
-      }
+    }
+
+    // Gap lives on the parent's layout (propagated during IR build)
+    if (node.layout.gap && node.layout.gap > 0) {
+      lines.push('  gap: ' + node.layout.gap + 'px;')
     }
   } else {
     lines.push('  box-sizing: border-box;')

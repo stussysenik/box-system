@@ -35,8 +35,26 @@ export function buildIR(doc: BoxDocument): LayoutIR {
     siblings.push(childId)
     children.set(rel.subject, siblings)
 
-    // Determine layout placement from morphism type
-    layouts.set(childId, morphismToLayout(rel))
+    // The child's layout: how it participates in the parent's flow.
+    // For flow children, this is just 'flow' (direction lives on parent).
+    // For align/attach, the target/edge fully describes placement.
+    const childLayout = rel.morphism.type === 'flow'
+      ? { placement: 'flow' as const }
+      : morphismToLayout(rel)
+    layouts.set(childId, childLayout)
+
+    // Direction + gap are properties of the PARENT's layout.
+    // They define how the parent arranges its flow children.
+    if (rel.morphism.type === 'flow') {
+      const dir = rel.morphism.direction === 'right' || rel.morphism.direction === 'left' ? 'row' : 'column'
+      const existing = layouts.get(rel.subject)
+      const existingGap = existing?.gap ?? 0
+      layouts.set(rel.subject, {
+        placement: 'flow' as const,
+        direction: dir,
+        gap: Math.max(existingGap, rel.morphism.gap),
+      })
+    }
   }
 
   // Second pass: find roots (objects that are never children)

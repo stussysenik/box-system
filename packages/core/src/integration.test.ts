@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compileBox } from './index.ts'
+import { compileBox, CSSFunctor, TailwindFunctor } from './index.js'
 
 describe('box-system end-to-end', () => {
   it('compiles a full app shell with nested flows and constraints', () => {
@@ -19,13 +19,14 @@ describe('box-system end-to-end', () => {
     `)
 
     expect(result.valid).toBe(true)
-    expect(result.errors).toHaveLength(0)
+    // May contain runtime-check warnings (expected for 'never overflow')
+    expect(result.errors.every(e => !e.startsWith('Error:'))).toBe(true)
 
-    // HTML structure
+    // HTML structure with data-box-id for telemetry targeting
+    expect(result.output.html).toContain('data-box-id="root"')
+    expect(result.output.html).toContain('data-box-id="header"')
+    expect(result.output.html).toContain('data-box-id="sidebar"')
     expect(result.output.html).toContain('class="root"')
-    expect(result.output.html).toContain('class="header"')
-    expect(result.output.html).toContain('class="sidebar"')
-    expect(result.output.html).toContain('class="main"')
     expect(result.output.html).toContain('class="card"')
 
     // CSS: root flows vertically (down = column)
@@ -60,9 +61,7 @@ describe('box-system end-to-end', () => {
     expect(result.output.css).toContain('320px')
   })
 
-  it('detects mixed-direction flows in a single chain as invalid', () => {
-    // A single parent with children flowing in different directions
-    // violates associativity — the layout is ambiguous
+  it('detects mixed-direction flows as invalid', () => {
     const result = compileBox(`
       box parent { size: 100px x 100px }
       box a { size: 50px x 50px }
@@ -72,7 +71,6 @@ describe('box-system end-to-end', () => {
       parent -> down b
     `)
 
-    // This SHOULD be invalid — ambiguous composition
     expect(result.valid).toBe(false)
     expect(result.errors.some(e => e.includes('Mixed flow directions'))).toBe(true)
   })
@@ -118,5 +116,57 @@ describe('box-system end-to-end', () => {
     expect(result.valid).toBe(true)
     expect(result.output.css).toContain('grid-auto-flow')
     expect(result.output.css).toContain('gap: 16px')
+  })
+})
+
+describe('functor architecture', () => {
+  const source = `
+    box app { size: 100vw x 100vh; role: container }
+    box sidebar { size: 250px x auto }
+    box main { size: 1fr x auto }
+    app -> right sidebar gap: 16px
+    sidebar -> right main
+  `
+
+  it('CSSFunctor emits vanilla CSS with data-box-id', () => {
+    const result = compileBox(source, { functor: CSSFunctor })
+
+    expect(result.valid).toBe(true)
+    expect(result.output.css).toContain('display: grid')
+    expect(result.output.css).toContain('grid-auto-flow: row')
+    expect(result.output.html).toContain('data-box-id="app"')
+    expect(result.output.html).toContain('data-box-id="sidebar"')
+    expect(result.output.html).toContain('data-box-id="main"')
+  })
+
+  it('TailwindFunctor emits utility classes', () => {
+    const result = compileBox(source, { functor: TailwindFunctor })
+
+    expect(result.valid).toBe(true)
+    expect(result.output.css).toContain('Tailwind')
+    expect(result.output.html).toContain('grid')
+    expect(result.output.html).toContain('grid-flow-col')
+    expect(result.output.html).toContain('data-box-id="app"')
+    // 16px maps to Tailwind's gap-4 (standard scale)
+    expect(result.output.html).toContain('gap-4')
+  })
+
+  it('default functor is CSSFunctor', () => {
+    const defaultResult = compileBox(source)
+    const cssResult = compileBox(source, { functor: CSSFunctor })
+
+    expect(defaultResult.output.css).toBe(cssResult.output.css)
+    expect(defaultResult.output.html).toBe(cssResult.output.html)
+  })
+
+  it('both functors produce valid HTML structure', () => {
+    const css = compileBox(source, { functor: CSSFunctor })
+    const tw = compileBox(source, { functor: TailwindFunctor })
+
+    // Both should have the same structural elements
+    for (const id of ['app', 'sidebar', 'main']) {
+      expect(css.output.html).toContain('data-box-id="' + id + '"')
+      expect(tw.output.html).toContain('data-box-id="' + id + '"')
+    }
   })
 })

@@ -83,9 +83,10 @@ function buildClasses(node: LayoutNode): string[] {
       } else {
         classes.push('grid-rows-[' + tracks.join('_') + ']')
       }
-      if (node.layout.gap && node.layout.gap > 0) {
-        classes.push('gap-' + pxToTailwindGap(node.layout.gap))
-      }
+    // Gap from parent's layout
+    if (node.layout.gap && node.layout.gap > 0) {
+      classes.push('gap-' + pxToTailwindGap(node.layout.gap))
+    }
     }
   }
 

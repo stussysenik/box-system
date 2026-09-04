@@ -60,6 +60,7 @@ describe('box-compiler', () => {
       root -> down header
     `)
 
+    // Orphan warning appears in errors array (informational, not a failure)
     expect(result.errors.some(e => e.includes('orphan'))).toBe(true)
   })
 
