@@ -1,3 +1,6 @@
 packages:
   - 'packages/*'
   - 'playground'
+
+# The verify package is created by a subagent — include when present
+# The playground is created later

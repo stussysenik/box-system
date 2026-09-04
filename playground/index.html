@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BOX SYSTEM — Playground</title>
+  <style>
+    /* Reset + base */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; width: 100%; overflow: hidden; }
+    body {
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Layout */
+    .app {
+      display: grid;
+      grid-template-rows: 48px 1fr;
+      height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      background: #111;
+      border-bottom: 1px solid #222;
+      gap: 12px;
+    }
+    .header h1 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      letter-spacing: 0.5px;
+    }
+    .header .tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      background: #1a3a1a;
+      color: #4ade80;
+      border-radius: 3px;
+      border: 1px solid #2a5a2a;
+    }
+    .header .spacer { flex: 1; }
+    .header button {
+      background: #222;
+      color: #ccc;
+      border: 1px solid #333;
+      padding: 4px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+    }
+    .header button:hover { background: #333; color: #fff; }
+    .header button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .header button.primary:hover { background: #3b82f6; }
+
+    /* Main split */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+
+    /* Panels */
+    .panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid #222;
+    }
+    .panel-header {
+      padding: 8px 12px;
+      background: #111;
+      border-bottom: 1px solid #222;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #888;
+    }
+    .panel-body { flex: 1; overflow: auto; }
+
+    /* Editor */
+    .editor {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      color: #e0e0e0;
+      border: none;
+      resize: none;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.6;
+      outline: none;
+      tab-size: 2;
+    }
+
+    /* Preview iframe */
+    .preview-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+    }
+
+    /* Telemetry panel */
+    .telemetry {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-height: 200px;
+      background: #111;
+      border-top: 1px solid #333;
+      overflow: auto;
+      transform: translateY(100%);
+      transition: transform 0.2s;
+      z-index: 100;
+    }
+    .telemetry.open { transform: translateY(0); }
+    .telemetry-header {
+      padding: 8px 12px;
+      background: #1a1a1a;
+      border-bottom: 1px solid #222;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+    }
+    .telemetry-header .status {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .telemetry-header .status.valid { background: #4ade80; }
+    .telemetry-header .status.invalid { background: #f87171; }
+    .telemetry-body { padding: 12px; }
+    .violation {
+      padding: 6px 10px;
+      margin-bottom: 4px;
+      background: #2a1a1a;
+      border-left: 3px solid #f87171;
+      border-radius: 2px;
+      font-size: 12px;
+    }
+    .violation-overflow { border-left-color: #f59e0b; background: #2a2a1a; }
+
+    /* Functor selector */
+    .functor-select {
+      background: #222;
+      color: #ccc;
+      border: 1px solid #333;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>BOX SYSTEM</h1>
+      <span class="tag">playground</span>
+      <div class="spacer"></div>
+      <select class="functor-select" id="functor">
+        <option value="css">Vanilla CSS</option>
+        <option value="tailwind">Tailwind</option>
+      </select>
+      <button onclick="window.compile()">Compile</button>
+      <button class="primary" onclick="window.runAudit()">Run Audit</button>
+    </header>
+    <div class="main">
+      <div class="panel">
+        <div class="panel-header">box.md</div>
+        <div class="panel-body">
+          <textarea class="editor" id="editor" spellcheck="false">box root { size: 100vw x 100vh; role: container }
+box header { size: auto x 64px; fill: #111111 }
+box sidebar { size: 280px x auto; fill: #1a1a1a }
+box main { size: 1fr x auto }
+box card { size: auto x auto; padding: 16px; radius: 8px }
+
+root -> down header
+root -> down sidebar
+sidebar -> right main gap: 16px
+main -> down card gap: 12px
+
+where card never overflow
+where sidebar.width >= 200px
+
+at mobile(768px) {
+  root -> down header
+  header => fill top
+}</textarea>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">Preview</div>
+        <div class="panel-body">
+          <iframe class="preview-frame" id="preview"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="telemetry" id="telemetry">
+    <div class="telemetry-header">
+      <div class="status valid" id="telemetry-status"></div>
+      <span id="telemetry-title">Telemetry</span>
+    </div>
+    <div class="telemetry-body" id="telemetry-body"></div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
