@@ -11,6 +11,8 @@
 import { compileBox } from '@box-system/core'
 import { deriveSuggestions } from './suggestions.js'
 import { renderAndAudit } from './browser.js'
+import { filterViolations } from './filter.js'
+import type { ElementRect } from './filter.js'
 import { DEFAULT_VIEWPORT } from './types.js'
 import type { VerifyOptions, VerifyResult } from './types.js'
 
@@ -55,16 +57,29 @@ export async function verifyLayout(options: VerifyOptions): Promise<VerifyResult
   // Stage 2: Render in a headless browser and audit live geometry.
   const report = await renderAndAudit(compiled.output.html, compiled.output.css, viewport)
 
+  // Stage 2b: Filter telemetry false positives. The raw auditor flags
+  // parent->child containment as "overlap"; the verify layer removes
+  // those so the result reflects genuinely actionable problems. The
+  // raw `report` is preserved unchanged for debugging.
+  const elementRects: ElementRect[] = report.elements.map((e) => ({
+    id: e.id,
+    x: e.boundingRect.x,
+    y: e.boundingRect.y,
+    width: e.boundingRect.width,
+    height: e.boundingRect.height,
+  }))
+  const actionableViolations = filterViolations(report.violations, elementRects)
+
   // Stage 3: Derive actionable fix instructions from violations.
   const suggestions = [
-    ...deriveSuggestions(report.violations),
+    ...deriveSuggestions(actionableViolations),
     ...derivedCompileErrors(compiled.errors),
   ]
 
   return {
-    valid: report.valid && compiled.valid,
+    valid: actionableViolations.length === 0 && compiled.valid,
     report,
-    violations: report.violations,
+    violations: actionableViolations,
     suggestions,
     html: compiled.output.html,
     css: compiled.output.css,

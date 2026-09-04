@@ -163,6 +163,42 @@
       font-family: inherit;
       font-size: 12px;
     }
+
+    /* Demo panel */
+    .demo {
+      position: fixed;
+      bottom: 0;
+      right: 0;
+      width: 50%;
+      max-height: 240px;
+      background: #111;
+      border-top: 1px solid #333;
+      border-left: 1px solid #333;
+      overflow: hidden;
+      transform: translateY(100%);
+      transition: transform 0.25s;
+      z-index: 101;
+      display: flex;
+      flex-direction: column;
+    }
+    .demo.open { transform: translateY(0); }
+    .demo-header {
+      padding: 8px 12px;
+      background: #1a1a1a;
+      border-bottom: 1px solid #222;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+    .demo-log {
+      flex: 1;
+      overflow: auto;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+    .demo-log-line { white-space: pre-wrap; word-break: break-word; }
   </style>
 </head>
 <body>
@@ -176,7 +212,8 @@
         <option value="tailwind">Tailwind</option>
       </select>
       <button onclick="window.compile()">Compile</button>
-      <button class="primary" onclick="window.runAudit()">Run Audit</button>
+      <button onclick="window.runAudit()">Audit</button>
+      <button class="primary" onclick="window.runDemo()">Run Demo</button>
     </header>
     <div class="main">
       <div class="panel">
@@ -217,6 +254,15 @@ at mobile(768px) {
       <span id="telemetry-title">Telemetry</span>
     </div>
     <div class="telemetry-body" id="telemetry-body"></div>
+  </div>
+
+  <!-- Demo panel: shows the AI self-correction loop -->
+  <div class="demo" id="demo">
+    <div class="demo-header">
+      <span style="color:#a78bfa;font-weight:600">🤖 AI Self-Correction Loop</span>
+      <span style="color:#666;font-size:11px">emit → verify → read telemetry → fix → verify</span>
+    </div>
+    <div class="demo-log" id="demo-log"></div>
   </div>
 
   <script type="module" src="/src/main.ts"></script>

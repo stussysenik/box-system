@@ -7,6 +7,7 @@
 export { verifyLayout } from './verify.js'
 export { createAgentTool } from './agent-tool.js'
 export { deriveSuggestions } from './suggestions.js'
+export { filterViolations } from './filter.js'
 export { renderAndAudit, BrowserUnavailableError } from './browser.js'
 
 export type {
@@ -19,5 +20,3 @@ export type {
 } from './types.js'
 
 export type { AgentTool, AgentToolOptions, AgentToolResult } from './agent-tool.js'
-
-export { DEFAULT_VIEWPORT } from './types.js'

@@ -1,0 +1,6 @@
+{
+  "framework": "vite",
+  "buildCommand": "pnpm --filter @box-system/playground build",
+  "outputDirectory": "playground/dist",
+  "installCommand": "pnpm install --frozen-lockfile"
+}

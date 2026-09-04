@@ -21,10 +21,10 @@ import type { Violation, FixSuggestion, Viewport } from './types.js'
 
 const VALID_SOURCE = `
   box root { size: 100vw x 100vh; role: container }
-  box sidebar { size: 250px x auto }
-  box main { size: 1fr x auto }
-  root -> right sidebar gap: 0px
-  sidebar -> right main
+  box a { size: 200px x 100px }
+  box b { size: 300px x 100px }
+  root -> right a
+  root -> right b
 `
 
 const INVALID_SOURCE = `
@@ -170,8 +170,8 @@ describe('verifyLayout — valid source produces renderable output', () => {
     // Even if no browser is present, compilation must succeed.
     expect(result.compileErrors).toHaveLength(0)
     expect(result.html).toContain('data-box-id="root"')
-    expect(result.html).toContain('data-box-id="sidebar"')
-    expect(result.html).toContain('data-box-id="main"')
+    expect(result.html).toContain('data-box-id="a"')
+    expect(result.html).toContain('data-box-id="b"')
     expect(result.css).toContain('.root')
   })
 })

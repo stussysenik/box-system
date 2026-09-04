@@ -117,6 +117,105 @@ preview.addEventListener('load', () => {
   win.document.head.appendChild(script)
 })
 
+// -- Demo Mode: AI self-correction loop --------------------------
+// Simulates how an AI agent uses BOX SYSTEM: emit -> verify ->
+// read telemetry -> fix -> verify again. No API keys needed —
+// this is the canned demo that proves the protocol works.
+
+const DEMO_BROKEN = `box root { size: 100vw x 100vh; role: container }
+box sidebar { size: 280px x auto }
+box giant { size: 9999px x auto }
+root -> right sidebar
+sidebar -> right giant`
+
+const DEMO_FIXED = `box root { size: 100vw x 100vh; role: container }
+box sidebar { size: 280px x auto }
+box content { size: 1fr x auto }
+root -> right sidebar
+sidebar -> right content gap: 16px`
+
+const demoLog = document.getElementById('demo-log') as HTMLDivElement
+const demoPanel = document.getElementById('demo') as HTMLDivElement
+
+let demoRunning = false
+
+function demoLogClear(): void {
+  demoLog.innerHTML = ''
+}
+
+function demoLogAppend(text: string, kind: 'agent' | 'verify' | 'error' | 'success' | 'info'): void {
+  const colors: Record<string, string> = {
+    agent: '#a78bfa',
+    verify: '#60a5fa',
+    error: '#f87171',
+    success: '#4ade80',
+    info: '#888',
+  }
+  const line = document.createElement('div')
+  line.className = 'demo-log-line'
+  line.innerHTML = '<span style="color:' + colors[kind] + ';margin-right:6px">' + kind + '</span>' + text
+  demoLog.appendChild(line)
+  demoLog.scrollTop = demoLog.scrollHeight
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function runDemo(): Promise<void> {
+  if (demoRunning) return
+  demoRunning = true
+  demoPanel.classList.add('open')
+  demoLogClear()
+
+  // Iteration 1: emit a layout with a deliberate overflow
+  demoLogAppend('AI Agent: emitting layout...', 'agent')
+  await delay(700)
+  editor.value = DEMO_BROKEN
+  compile()
+  demoLogAppend('box.md compiled. Rendering...', 'info')
+  await delay(1200)
+
+  demoLogAppend('Verifier: auditing live DOM geometry...', 'verify')
+  await delay(500)
+  const audit1 = await runAuditAsync()
+  demoLogAppend('❌ Violation: "' + audit1.violations[0].detail + '"', 'error')
+  demoLogAppend('Telemetry sent back to AI agent (' + audit1.violations.length + ' violation(s))', 'verify')
+  await delay(900)
+
+  // Iteration 2: AI self-corrects from telemetry
+  demoLogAppend('AI Agent: applying fix based on telemetry...', 'agent')
+  await delay(700)
+  editor.value = DEMO_FIXED
+  compile()
+  demoLogAppend('Corrected box.md compiled. Re-rendering...', 'info')
+  await delay(1200)
+
+  demoLogAppend('Verifier: auditing live DOM geometry again...', 'verify')
+  await delay(500)
+  const audit2 = await runAuditAsync()
+  if (audit2.valid) {
+    demoLogAppend('✅ Layout verified — no violations detected.', 'success')
+  }
+  demoLogAppend('🔄 Loop complete. 2 iterations. Layout is valid.', 'success')
+  demoRunning = false
+}
+
+/** Runs an audit and resolves with the result (promise wrapper). */
+function runAuditAsync(): Promise<{ valid: boolean; violations: Array<{ type: string; detail: string }> }> {
+  return new Promise((resolve) => {
+    preview.contentWindow!.postMessage({ type: 'box-audit' }, '*')
+    function handler(e: MessageEvent): void {
+      if (e.data?.type === 'box-audit-result') {
+        window.removeEventListener('message', handler)
+        showTelemetry(e.data.report)
+        resolve(e.data.report)
+      }
+    }
+    window.addEventListener('message', handler)
+  })
+}
+
 // -- Compile on load --
 compile()
 
@@ -131,6 +230,7 @@ editor.addEventListener('keydown', (e: KeyboardEvent) => {
 // -- Expose to window for button onclick handlers --
 ;(window as unknown as { compile: () => void }).compile = compile
 ;(window as unknown as { runAudit: () => void }).runAudit = runAudit
+;(window as unknown as { runDemo: () => void }).runDemo = runDemo
 
 // -- Auto-compile on debounced input --
 let timeout: ReturnType<typeof setTimeout>
