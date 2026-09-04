@@ -143,17 +143,22 @@ function demoLogClear(): void {
   demoLog.innerHTML = ''
 }
 
-function demoLogAppend(text: string, kind: 'agent' | 'verify' | 'error' | 'success' | 'info'): void {
+function demoLogAppend(text: string, kind: 'agent' | 'verify' | 'error' | 'success' | 'info' | 'json'): void {
   const colors: Record<string, string> = {
     agent: '#a78bfa',
     verify: '#60a5fa',
     error: '#f87171',
     success: '#4ade80',
     info: '#888',
+    json: '#fbbf24',
   }
   const line = document.createElement('div')
   line.className = 'demo-log-line'
-  line.innerHTML = '<span style="color:' + colors[kind] + ';margin-right:6px">' + kind + '</span>' + text
+  if (kind === 'json') {
+    line.innerHTML = '<pre style="margin:4px 0;padding:6px 8px;background:#0d0d0d;border-left:2px solid #fbbf24;font-size:11px;white-space:pre-wrap;word-break:break-all">' + text + '</pre>'
+  } else {
+    line.innerHTML = '<span style="color:' + colors[kind] + ';margin-right:6px;text-transform:uppercase;font-size:10px">' + kind + '</span>' + text
+  }
   demoLog.appendChild(line)
   demoLog.scrollTop = demoLog.scrollHeight
 }
@@ -180,7 +185,8 @@ async function runDemo(): Promise<void> {
   await delay(500)
   const audit1 = await runAuditAsync()
   demoLogAppend('❌ Violation: "' + audit1.violations[0].detail + '"', 'error')
-  demoLogAppend('Telemetry sent back to AI agent (' + audit1.violations.length + ' violation(s))', 'verify')
+  demoLogAppend('Telemetry payload sent to AI agent:', 'info')
+  demoLogAppend(JSON.stringify({ valid: audit1.valid, violations: audit1.violations }, null, 2), 'json')
   await delay(900)
 
   // Iteration 2: AI self-corrects from telemetry

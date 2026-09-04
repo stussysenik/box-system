@@ -213,7 +213,7 @@
       </select>
       <button onclick="window.compile()">Compile</button>
       <button onclick="window.runAudit()">Audit</button>
-      <button class="primary" onclick="window.runDemo()">Run Demo</button>
+      <button class="primary" onclick="window.runDemo()">Simulate Bug &amp; Self-Heal</button>
     </header>
     <div class="main">
       <div class="panel">
@@ -259,8 +259,8 @@ at mobile(768px) {
   <!-- Demo panel: shows the AI self-correction loop -->
   <div class="demo" id="demo">
     <div class="demo-header">
-      <span style="color:#a78bfa;font-weight:600">🤖 AI Self-Correction Loop</span>
-      <span style="color:#666;font-size:11px">emit → verify → read telemetry → fix → verify</span>
+      <span style="color:#a78bfa;font-weight:600">Self-Correction Loop</span>
+      <span style="color:#666;font-size:11px">emit → verify → telemetry → fix → verify</span>
     </div>
     <div class="demo-log" id="demo-log"></div>
   </div>
