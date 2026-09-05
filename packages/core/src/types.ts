@@ -121,6 +121,8 @@ export interface Breakpoint {
   readonly name: string
   readonly width: number
   readonly morphisms: ReadonlyArray<Relation>
+  /** Box overrides inside a breakpoint redefine sizing/spacing for that viewport. */
+  readonly boxOverrides: ReadonlyArray<BoxObject>
 }
 
 // ── Compiled Output ─────────────────────────────────────────

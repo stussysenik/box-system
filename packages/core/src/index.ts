@@ -16,6 +16,8 @@ export { buildIR } from './ir-builder.js'
 export { CSSFunctor } from './functor-css.js'
 export { TailwindFunctor } from './functor-tailwind.js'
 export { StyleObjectFunctor } from './functor-style-object.js'
+export { UnoCSSFunctor } from './functor-unocss.js'
+export { TachyonsFunctor } from './functor-tachyons.js'
 
 // Types
 export type * from './types.js'

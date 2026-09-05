@@ -1,0 +1,34 @@
+// ============================================================
+// BOX SYSTEM — Hub shell (DOGFOOD)
+//
+// This file IS the hub's layout, compiled by the box() vite
+// plugin. main.ts imports the compiled { html, css } and injects
+// it, then mounts interactive panels into `stage`.
+//
+// Layout:
+//   root (viewport)
+//     header  — top bar (brand + subsystem count)
+//     body    — fills the rest
+//       nav     — subsystem list (left)
+//       stage   — active panel (fills)
+//
+// At <768px the nav stacks above the stage (responsiveness
+// demo) — exercising the breakpoint override path.
+// ============================================================
+
+box root { size: 100vw x 100vh }
+box header { size: auto x 56px; padding: 0 20px }
+box body { size: auto x 1fr }
+box nav { size: 210px x auto; padding: 12px }
+box stage { size: 1fr x auto; padding: 16px }
+
+root -> down header
+root -> down body
+body -> right nav
+body -> right stage
+
+at mobile(768) {
+  body -> down nav
+  nav { size: auto x auto }
+  stage { size: auto x 1fr }
+}

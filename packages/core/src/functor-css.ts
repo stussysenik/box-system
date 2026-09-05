@@ -1,10 +1,12 @@
 // ============================================================
 // BOX SYSTEM — Vanilla CSS Functor
 // Consumes LayoutIR, emits plain CSS + semantic HTML.
-// This is the default/baseline output target.
+// Base layout → plain rules. Breakpoints → @media blocks that
+// override only the properties that actually changed.
 // ============================================================
 
 import type { OutputFunctor, RenderOutput, RenderMetadata, LayoutIR, LayoutNode } from './ir.js'
+import { nodeStyle, diffBreakpoint, renderProps, flatten } from './node-style.js'
 
 export const CSSFunctor: OutputFunctor<RenderOutput> = {
   name: 'vanilla-css',
@@ -14,7 +16,6 @@ export const CSSFunctor: OutputFunctor<RenderOutput> = {
     let nodeCount = 0
     let maxDepth = 0
 
-    // Generate CSS for the root + recursively for children
     const cssBlocks: string[] = []
     cssBlocks.push('/* BOX SYSTEM — Generated CSS */')
     cssBlocks.push('.box-system { display: grid; width: 100%; height: 100%; }')
@@ -22,107 +23,70 @@ export const CSSFunctor: OutputFunctor<RenderOutput> = {
     const walk = (node: LayoutNode, depth: number) => {
       nodeCount++
       if (depth > maxDepth) maxDepth = depth
-
-      cssBlocks.push(generateNodeCSS(node))
-
-      // Warnings for nodes with constraints that can't be verified at compile time
+      cssBlocks.push(renderNodeCSS(node))
       for (const c of node.constraints) {
         if (c.type === 'never' && c.violation === 'overflow') {
           warnings.push(`Verify at runtime: '${node.id}' must never overflow (constraint cannot be proven statically without viewport info).`)
         }
       }
-
-      for (const child of node.children) {
-        walk(child, depth + 1)
-      }
+      node.children.forEach(ch => walk(ch, depth + 1))
     }
-
     walk(ir.root, 0)
+
+    // Breakpoints: emit a @media block per breakpoint containing
+    // only the per-node property diffs.
+    for (const bp of ir.breakpoints) {
+      const diff = diffBreakpoint(ir.root, bp.root)
+      const nonEmpty = new Map([...diff].filter(([, p]) => hasRealDeclarations(p)))
+      if (nonEmpty.size === 0) continue
+      cssBlocks.push(renderBreakpointBlock(bp.name, bp.minWidth, nonEmpty))
+    }
 
     return {
       html: generateHTML(ir.root),
       stylesheet: cssBlocks.join('\n\n'),
-      metadata: {
-        functor: 'vanilla-css',
-        nodeCount,
-        maxDepth,
-        warnings,
-      },
+      metadata: { functor: 'vanilla-css', nodeCount, maxDepth, warnings },
     }
   },
 }
 
-function generateNodeCSS(node: LayoutNode): string {
+function renderNodeCSS(node: LayoutNode): string {
+  const props = nodeStyle(node)
+  const body = renderProps(props)
+  if (!body) return `.${node.id} { /* no declarations */ }`
+  return `.${node.id} {\n${body}\n}`
+}
+
+function hasRealDeclarations(props: Record<string, string>): boolean {
+  return Object.values(props).some(v => v !== '')
+}
+
+function renderBreakpointBlock(
+  name: string,
+  width: number,
+  diff: Map<string, Record<string, string>>,
+): string {
   const lines: string[] = []
-  lines.push('.' + node.id + ' {')
-
-  // Sizing
-  const w = sizingToCSS(node.sizing.width)
-  const h = sizingToCSS(node.sizing.height)
-  if (w !== 'auto') lines.push('  width: ' + w + ';')
-  if (h !== 'auto') lines.push('  height: ' + h + ';')
-
-  // Spacing
-  const p = node.spacing.padding
-  const m = node.spacing.margin
-  if (p.top || p.right || p.bottom || p.left) {
-    lines.push('  padding: ' + p.top + 'px ' + p.right + 'px ' + p.bottom + 'px ' + p.left + 'px;')
+  lines.push(`@media (max-width: ${width}px) /* ${name} */ {`)
+  for (const [id, props] of diff) {
+    const body = renderProps(props)
+    if (!body) continue
+    lines.push(`  .${id} {`)
+    lines.push(body.split('\n').map(l => '  ' + l).join('\n'))
+    lines.push(`  }`)
   }
-  if (m.top || m.right || m.bottom || m.left) {
-    lines.push('  margin: ' + m.top + 'px ' + m.right + 'px ' + m.bottom + 'px ' + m.left + 'px;')
-  }
-
-  // Layout mode
-  if (node.children.length > 0) {
-    lines.push('  display: grid;')
-    lines.push('  box-sizing: border-box;')
-
-    // Flow direction: prefer parent's own layout, fall back to children
-    const flowDir = node.layout.direction ?? node.children.find(c => c.layout.direction)?.layout.direction
-    if (flowDir) {
-      lines.push('  grid-auto-flow: ' + flowDir + ';')
-      const trackProp = flowDir === 'row' ? 'grid-auto-columns' : 'grid-auto-rows'
-      const tracks = node.children.map(c => sizingToCSS(flowDir === 'row' ? c.sizing.width : c.sizing.height))
-      lines.push('  ' + trackProp + ': ' + tracks.join(' ') + ';')
-    }
-
-    // Gap lives on the parent's layout (propagated during IR build)
-    if (node.layout.gap && node.layout.gap > 0) {
-      lines.push('  gap: ' + node.layout.gap + 'px;')
-    }
-  } else {
-    lines.push('  box-sizing: border-box;')
-  }
-
   lines.push('}')
   return lines.join('\n')
 }
 
-function sizingToCSS(s: { kind: string; mode?: string; value?: number }): string {
-  if (s.kind === 'fluid') {
-    if (s.mode === 'auto') return 'auto'
-    if (s.mode === 'fr' && s.value !== undefined) return s.value + 'fr'
-    if (s.mode === 'percent' && s.value !== undefined) return s.value + '%'
-    if (s.mode === 'vw' && s.value !== undefined) return s.value + 'vw'
-    if (s.mode === 'vh' && s.value !== undefined) return s.value + 'vh'
-    return 'auto'
-  }
-  return s.value + 'px'
-}
-
 function generateHTML(node: LayoutNode, depth: number = 0): string {
   const indent = '  '.repeat(depth + 1)
-  const hasChildren = node.children.length > 0
-
-  if (!hasChildren) {
+  if (node.children.length === 0) {
     return indent + '<div class="' + node.id + '" data-box-id="' + node.id + '"></div>'
   }
-
   const lines: string[] = []
   lines.push(indent + '<div class="' + node.id + '" data-box-id="' + node.id + '">')
-  for (const child of node.children) {
-    lines.push(generateHTML(child, depth + 1))
-  }
+  node.children.forEach(ch => lines.push(generateHTML(ch, depth + 1)))
   lines.push(indent + '</div>')
   return lines.join('\n')
 }

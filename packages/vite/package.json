@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./overlay": {
+      "types": "./dist/overlay.d.ts",
+      "import": "./dist/overlay.js"
     }
   },
   "scripts": {
@@ -18,7 +22,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@box-system/core": "workspace:*"
+    "@box-system/core": "workspace:*",
+    "@box-system/telemetry": "workspace:*"
   },
   "peerDependencies": {
     "vite": ">=5.0.0"

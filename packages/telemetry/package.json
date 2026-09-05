@@ -9,7 +9,9 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./src": "./src/index.ts",
+    "./dist/index.js": "./dist/index.js"
   },
   "scripts": {
     "dev": "tsup --watch",

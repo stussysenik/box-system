@@ -17,18 +17,29 @@ import { compileBox, CSSFunctor, TailwindFunctor } from '@box-system/core'
 import type { OutputFunctor, RenderOutput } from '@box-system/core'
 
 // Re-export core for convenience
-export { compileBox, CSSFunctor, TailwindFunctor } from '@box-system/core'
+export { compileBox, CSSFunctor, TailwindFunctor, UnoCSSFunctor, TachyonsFunctor } from '@box-system/core'
 export type { OutputFunctor, RenderOutput } from '@box-system/core'
+
+// Dev verification overlay (the visual surface over the auditor)
+export { mountVerificationOverlay } from './overlay.js'
+export type { OverlayOptions } from './overlay.js'
 
 export interface BoxPluginOptions {
   /** Output functor. Default: CSSFunctor */
   readonly functor?: OutputFunctor<RenderOutput>
   /** Fail build on layout errors. Default: true */
   readonly strict?: boolean
-  /** Enable dev overlay with telemetry. Default: true */
+  /**
+   * Dev verification overlay. Default: true.
+   * - green/red geometry outlines over data-box-id elements
+   * - live violation list + viewport scrubber
+   * - works on .box pages (greenfield) AND any page (brownfield)
+   */
   readonly overlay?: boolean
   /** File extension to treat as box.md. Default: '.box' */
   readonly extension?: string
+  /** Overlay poll interval ms. Default: 500 */
+  readonly pollMs?: number
 }
 
 /**
@@ -52,6 +63,7 @@ export function box(options: BoxPluginOptions = {}): Plugin {
   const strict = options.strict ?? true
   const overlay = options.overlay ?? true
   const extension = options.extension ?? '.box'
+  const pollMs = options.pollMs ?? 500
 
   let config: ResolvedConfig
 
@@ -92,26 +104,17 @@ export function box(options: BoxPluginOptions = {}): Plugin {
       ].join('\n')
     },
 
-    // Transform: inject dev overlay script
-    transform(code, id) {
-      if (!overlay || !id.endsWith(extension)) return null
-      if (config.command !== 'serve') return null
-
-      // Append a dev-only overlay that runs telemetry in browser
-      const overlayScript = [
-        '',
-        '// BOX SYSTEM dev overlay',
-        'if (typeof window !== "undefined") {',
-        '  import("@box-system/telemetry").then(m => {',
-        '    const report = m.auditLayout(document);',
-        '    if (!report.valid) {',
-        '      console.warn("[BOX SYSTEM] Layout violations:", report.violations);',
-        '    }',
-        '  });',
-        '}',
+    // Inject the visual verification overlay into EVERY page (brownfield),
+    // not just .box modules. transformIndexHtml runs for the app shell.
+    transformIndexHtml(html) {
+      if (!overlay || config.command !== 'serve') return html
+      const script = [
+        '<script type="module">',
+        '  import { mountVerificationOverlay } from "@box-system/vite/overlay";',
+        '  mountVerificationOverlay({ pollMs: ' + pollMs + ' });',
+        '</script>',
       ].join('\n')
-
-      return code + overlayScript
+      return html.replace('</body>', `${script}\n</body>`)
     },
   }
 }

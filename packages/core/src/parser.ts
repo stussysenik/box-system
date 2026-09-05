@@ -232,16 +232,15 @@ class Parser {
 
   private parseSpacing(): Spacing {
     const first = parseFloat(this.expect('number').value)
-    if (this.is('number')) {
-      const second = parseFloat(this.advance().value)
-      if (this.is('number')) {
-        const third = parseFloat(this.advance().value)
-        const fourth = parseFloat(this.advance().value)
-        return { kind: 'sides', top: first, right: second, bottom: third, left: fourth }
-      }
-      return { kind: 'axis', vertical: first, horizontal: second }
+    if (!this.is('number')) return { kind: 'all', value: first }
+    const second = parseFloat(this.advance().value)
+    if (!this.is('number')) return { kind: 'axis', vertical: first, horizontal: second }
+    const third = parseFloat(this.advance().value)
+    if (!this.is('number')) {
+      throw new ParseError('Spacing expects 1, 2, or 4 values — got 3 (use "T R B L" for per-side)', this.peek().line)
     }
-    return { kind: 'all', value: first }
+    const fourth = parseFloat(this.advance().value)
+    return { kind: 'sides', top: first, right: second, bottom: third, left: fourth }
   }
 
   private parseRole(): Role {
@@ -286,11 +285,13 @@ class Parser {
           this.advance()
         }
       }
-      // Attach can be standalone (implicit parent) or targeted
-      let object = '__parent__'
-      if (this.is('ident')) {
-        object = this.advance().value
-      }
+      // Attach is always implicit-parent. An explicit target after
+      // the edge (`=> edge target`) is intentionally NOT supported:
+      // it's syntactically ambiguous with the next statement's
+      // leading ident (e.g. `content => fill` followed by `shell ->`
+      // would wrongly consume `shell`). Use `>>` align for targeted
+      // placement; attach pins to the nearest ancestor only.
+      const object = '__parent__'
       morphism = { type: 'attach', edge: edge as Edge }
       return { subject, morphism, object }
     } else {
@@ -329,11 +330,61 @@ class Parser {
     this.expect('lbrace')
 
     const morphisms: Relation[] = []
+    const boxOverrides: BoxObject[] = []
     while (!this.is('rbrace')) {
-      morphisms.push(this.parseRelation())
+      if (this.isKeyword('box')) {
+        boxOverrides.push(this.parseBox())
+      } else if (this.is('ident')) {
+        // Box override shorthand: `<id> { size: ... }` (no `box` keyword).
+        // Distinguish from a relation by peeking ahead for a lbrace
+        // before any relation operator (arrow/align/attach).
+        if (this.peekIdentFollowedByBrace()) {
+          boxOverrides.push(this.parseBoxOverride())
+        } else {
+          morphisms.push(this.parseRelation())
+        }
+      } else {
+        throw new ParseError('Expected relation or box override in breakpoint, got ' + this.peek().value, this.peek().line)
+      }
     }
     this.expect('rbrace')
-    return { name, width, morphisms }
+    return { name, width, morphisms, boxOverrides }
+  }
+
+  /**
+   * Box-override shorthand inside a breakpoint: `<id> { <props> }`.
+   * Unlike `box <id> { ... }`, the keyword is omitted. Reads the id,
+   * then delegates to the property-parsing loop shared with parseBox.
+   */
+  private parseBoxOverride(): BoxObject {
+    const id = this.expect('ident').value
+
+    let width: Length = { kind: 'auto' }
+    let height: Length = { kind: 'auto' }
+    let padding: Spacing = { kind: 'all', value: 0 }
+    let margin: Spacing = { kind: 'all', value: 0 }
+    let role: Role = 'container'
+
+    this.expect('lbrace')
+    while (!this.is('rbrace')) {
+      const prop = this.expect('keyword').value
+      this.expect('colon')
+      switch (prop) {
+        case 'size': { const [w, h] = this.parseSize(); width = w; height = h; break }
+        case 'padding': padding = this.parseSpacing(); break
+        case 'margin': margin = this.parseSpacing(); break
+        case 'role': role = this.parseRole(); break
+        default: throw new ParseError('Unknown property: ' + prop, this.peek().line)
+      }
+    }
+    this.expect('rbrace')
+    return { id, width, height, padding, margin, role }
+  }
+
+  /** Non-destructive: is the token after the current ident a block? */
+  private peekIdentFollowedByBrace(): boolean {
+    const next = this.tokens[this.pos + 1]
+    return !!next && next.type === 'lbrace'
   }
 
   private expectKeyword(kw: string): void {

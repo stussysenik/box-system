@@ -65,6 +65,8 @@ export interface NodeConstraint {
   readonly type: 'never' | 'fits' | 'range'
   readonly violation?: 'overlap' | 'overflow' | 'clip'
   readonly target?: string
+  readonly min?: number
+  readonly max?: number
 }
 
 /** A concrete size: fixed (px) or fluid (auto, fr, %). */

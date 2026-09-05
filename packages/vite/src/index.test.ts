@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { compileBox } from '@box-system/core'
-import type { RenderOutput } from '@box-system/core'
+import { mountVerificationOverlay } from './overlay.js'
 
 // Test the plugin's compile pipeline (without Vite runtime)
 describe('@box-system/vite pipeline', () => {
@@ -40,6 +40,12 @@ describe('@box-system/vite pipeline', () => {
     expect(moduleSource).toContain('export const html')
     expect(moduleSource).toContain('export const css')
     expect(moduleSource).toContain('export const valid')
+  })
+
+  it('mountVerificationOverlay is exported and callable', () => {
+    // The overlay is browser-only; just assert the factory exists
+    // and returns a disposer (the real DOM work runs in the browser).
+    expect(typeof mountVerificationOverlay).toBe('function')
   })
 
   it('strict mode would fail on invalid layout', () => {

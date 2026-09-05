@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compileBox, parse } from './index.ts'
+import { compileBox, parse } from './index.js'
 
 describe('box-compiler', () => {
   it('parses a basic box declaration', () => {
