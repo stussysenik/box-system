@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "buildCommand": "pnpm --filter @box-system/playground build",
-  "outputDirectory": "playground/dist",
+  "buildCommand": "pnpm --filter @box-system/hub build",
+  "outputDirectory": "apps/hub/dist",
   "installCommand": "pnpm install --frozen-lockfile"
 }
