@@ -28,7 +28,6 @@ loop: generate → verify → fix → re-verify, until the page is correct.
 | `packages/verify` | Headless verify + agent self-correction tool (`verify_layout`). | the agent loop |
 | `packages/vite` | `box()` plugin (compiles `.box` files) + verification overlay. | the build surface |
 | `apps/hub` | The cockpit — dogfoods the engine, mounts a live panel per subsystem. | the cockpit |
-| `playground` | Analog.js showcase app. | — |
 
 All subsystems are **standalone and idempotent**; they communicate only through
 the IR. That's what makes "many subsystems under one product" viable. See

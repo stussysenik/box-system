@@ -12,7 +12,12 @@ import { auditLayout } from '@box-system/telemetry'
 import { deriveSuggestions } from '@box-system/verify/browser'
 import type { Panel } from './landing.js'
 
-const SAMPLE = `box root { size: 100% x 100%; padding: 16px }
+interface Example { readonly name: string; readonly src: string }
+
+const EXAMPLES: Example[] = [
+  {
+    name: 'Sidebar Layout',
+    src: `box root { size: 100% x 100%; padding: 16px }
 box header { size: auto x 56px; padding: 0 16px }
 box content { size: 1fr x auto; padding: 16px }
 box sidebar { size: 200px x auto; padding: 12px }
@@ -24,8 +29,89 @@ content -> right sidebar
 at mobile(768) {
   content -> down sidebar
   sidebar { size: auto x auto }
-}
-`.trim()
+}`,
+  },
+  {
+    name: 'App Shell',
+    src: `box root { size: 100% x 100%; padding: 16px }
+box header { size: auto x 64px; padding: 0 24px }
+box sidebar { size: 280px x auto; padding: 16px }
+box main { size: 1fr x auto; padding: 24px }
+box card { size: auto x auto; padding: 16px }
+
+root -> down header
+root -> down sidebar
+sidebar -> right main gap: 16px
+main -> down card gap: 12px
+
+where card never overflow`,
+  },
+  {
+    name: 'Dashboard',
+    src: `box root { size: 100% x 100%; padding: 16px }
+box navbar { size: auto x 56px; padding: 0 24px }
+box content { size: auto x 1fr; padding: 24px }
+box card { size: 1fr x 180px; padding: 20px }
+box metric { size: auto x auto }
+box label { size: auto x auto }
+
+root -> down navbar
+root -> down content
+content -> right card gap: 20px wrap
+card -> down metric
+metric -> down label gap: 4px
+
+where card never overlap`,
+  },
+  {
+    name: 'Card Grid',
+    src: `box root { size: 100% auto; padding: 32px }
+box card { size: 300px x 380px; padding: 16px }
+box image { size: auto x 180px }
+box body { size: auto x auto; padding: 12px 0 }
+box title { size: auto x auto }
+box desc { size: auto x auto }
+box actions { size: auto x 44px }
+box button { size: 120px x 40px }
+
+root -> right card gap: 24px wrap
+card -> down image
+image -> down body
+body -> down title
+title -> down desc gap: 8px
+desc -> down actions
+actions -> right button
+
+where card never overlap`,
+  },
+  {
+    name: 'Auth Screen',
+    src: `box root { size: 100% x 100% }
+box card { size: 420px x auto; padding: 48px }
+box brand { size: auto x auto }
+box title { size: auto x auto }
+box subtitle { size: auto x auto }
+box form { size: auto x auto }
+box field { size: auto x 64px; padding: 8px 0 }
+box label { size: auto x auto }
+box input { size: auto x 48px }
+box submit { size: auto x 52px }
+
+card >> center root
+card -> down brand
+brand -> down title gap: 4px
+title -> down subtitle gap: 24px
+subtitle -> down form
+form -> down field
+field -> down label
+label -> down input gap: 8px
+input -> down submit gap: 24px
+
+where card fits root`,
+  },
+]
+
+const SAMPLE = EXAMPLES[0]!.src
 
 type Tab = 'preview' | 'ir' | 'css' | 'errors'
 
@@ -36,7 +122,13 @@ export const mountCore: Panel = (el) => {
       <p class="lead">box.md → parse → IR → functor → HTML + CSS. Edit below; it compiles on every keystroke. The live loop audits the render and surfaces fix instructions.</p>
       <div class="grid cols-2">
         <div>
-          <label class="lbl">box.md source</label>
+          <div class="row" style="margin-bottom:4px">
+            <label class="lbl" style="margin:0">box.md source</label>
+            <span class="spacer"></span>
+            <select id="core-preset" class="btn secondary" style="padding:3px 8px;font-size:12px">
+              ${EXAMPLES.map((e, i) => `<option value="${i}">${e.name}</option>`).join('')}
+            </select>
+          </div>
           <textarea id="core-src" spellcheck="false">${escapeHtml(SAMPLE)}</textarea>
           <div class="row" style="margin-top:8px">
             <span id="core-status" class="status ok"><span class="dot"></span><span>clean</span></span>
@@ -66,6 +158,7 @@ export const mountCore: Panel = (el) => {
   const status = el.querySelector<HTMLElement>('#core-status')!
   const meta = el.querySelector<HTMLElement>('#core-meta')!
   const tabs = el.querySelectorAll<HTMLButtonElement>('#core-tabs button')
+  const preset = el.querySelector<HTMLSelectElement>('#core-preset')!
 
   let active: Tab = 'preview'
 
@@ -76,6 +169,11 @@ export const mountCore: Panel = (el) => {
   }
 
   for (const b of tabs) b.onclick = () => setTab(b.dataset.tab as Tab)
+
+  preset.onchange = () => {
+    src.value = EXAMPLES[Number(preset.value)]!.src
+    render()
+  }
 
   function render() {
     const result = compileBox(src.value)

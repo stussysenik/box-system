@@ -4,14 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --parallel -r dev",
+    "dev": "pnpm --parallel -r --filter './packages/*' dev",
+    "dev:all": "pnpm --parallel -r dev",
+    "dev:hub": "pnpm --filter @box-system/hub dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
+    "@types/node": "^22.20.1",
     "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
     "vitest": "^2.1.0"
   },
   "engines": {
