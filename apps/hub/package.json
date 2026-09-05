@@ -1,0 +1,23 @@
+{
+  "name": "@box-system/hub",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@box-system/core": "workspace:*",
+    "@box-system/ingest": "workspace:*",
+    "@box-system/telemetry": "workspace:*",
+    "@box-system/verify": "workspace:*",
+    "@box-system/vite": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0"
+  }
+}

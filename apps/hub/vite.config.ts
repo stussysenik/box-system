@@ -31,6 +31,7 @@ export default defineConfig({
       { find: '@box-system/core', replacement: resolve(root, 'packages/core/src/index.ts') },
       { find: '@box-system/ingest/browser', replacement: resolve(root, 'packages/ingest/src/browser.ts') },
       { find: '@box-system/ingest', replacement: resolve(root, 'packages/ingest/src/index.ts') },
+      { find: '@box-system/verify/browser', replacement: resolve(root, 'packages/verify/src/browser-entry.ts') },
       { find: '@box-system/verify', replacement: resolve(root, 'packages/verify/src/index.ts') },
       { find: '@box-system/telemetry', replacement: resolve(root, 'packages/telemetry/src/index.ts') },
       { find: '@box-system/vite/overlay', replacement: resolve(root, 'packages/vite/src/overlay.ts') },
