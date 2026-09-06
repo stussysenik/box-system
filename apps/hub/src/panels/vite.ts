@@ -1,12 +1,3 @@
-// ============================================================
-// BOX SYSTEM — Vite Plugin panel
-//
-// LIVE mount of the dev overlay: the real mountVerificationOverlay
-// from @box-system/vite toggles green/red geometry outlines over
-// the hub's own box-engine nodes. The plugin config and functor
-// swap are shown as reference.
-// ============================================================
-
 import type { Panel } from './landing.js'
 
 export const mountVite: Panel = (el) => {
@@ -18,7 +9,7 @@ export const mountVite: Panel = (el) => {
       <div class="card">
         <h2>Try the overlay <span class="badge live"><span class="d"></span>live</span></h2>
         <p>Toggle to mount the real verification overlay over this very page — green outlines = clean, red = violation (overflow / overlap / clip). It audits the live DOM, so it reflects what actually renders.</p>
-        <div class="row" style="margin-top:10px">
+        <div class="row" style="margin-top:12px">
           <button class="btn" id="vite-toggle">▶ mount overlay</button>
           <span class="spacer"></span>
           <span id="vite-state" class="muted small">overlay idle</span>
@@ -61,7 +52,6 @@ export default defineConfig({
     </div>
   `
 
-  // Live overlay toggle — imports the real overlay and mounts it.
   const toggle = el.querySelector<HTMLButtonElement>('#vite-toggle')!
   const state = el.querySelector<HTMLElement>('#vite-state')!
   let disposer: (() => void) | null = null

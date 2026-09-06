@@ -61,9 +61,20 @@ The compiler derives the geometry from intent. The auditor reads the actual rend
 
 ```bash
 pnpm install
-pnpm dev:hub        # the hub at http://localhost:4321
-pnpm dev:all        # every package in watch mode
+
+# everything: hub + all packages in watch mode
+# → http://localhost:4321
+pnpm dev
+
+# just the hub (packages must already be built)
+pnpm dev:hub
+
+# just the packages (no hub)
+pnpm dev:packages
 ```
+
+> `pnpm dev` runs all five packages in watch mode alongside the hub. Each package
+> is color-coded in output. Edit any package source → it recompiles silently.
 
 ## Deploy
 

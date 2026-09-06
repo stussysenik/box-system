@@ -1,18 +1,7 @@
-// ============================================================
-// BOX SYSTEM — Brownfield Ingest panel
-//
-// The PURE parts run live: categorizeFile() and fold() on a
-// sample repo tree, with category counts and the resulting IR
-// stats. The effectful parts (resolve/walk = git clone, emit =
-// write files) need the CLI — the exact command is shown.
-// ============================================================
-
 import { categorizeFile, fold } from '@box-system/ingest/browser'
 import type { RepoTree, TreeEntry } from '@box-system/ingest/browser'
 import type { Panel } from './landing.js'
 
-// A deterministic sample repo tree (mirrors the ingest test
-// fixture) so the live demo is stable.
 function sampleTree(): RepoTree {
   const mkFile = (path: string, size = 240): TreeEntry => ({
     name: path.split('/').pop()!,
@@ -69,15 +58,14 @@ function sampleTree(): RepoTree {
 }
 
 const CAT_COLORS: Record<string, string> = {
-  code: '#38bdf8', style: '#a78bfa', config: '#f472b6',
-  test: '#f59e0b', doc: '#34d399', media: '#fb923c',
-  data: '#22d3ee', other: '#6b7280',
+  code: '#2563eb', style: '#7c3aed', config: '#db2777',
+  test: '#d97706', doc: '#059669', media: '#ea580c',
+  data: '#0891b2', other: '#6b7280',
 }
 
 export const mountIngest: Panel = (el) => {
   const tree = sampleTree()
 
-  // ── Live: categorize every file ─────────────────────────────
   const counts = new Map<string, number>()
   const files: TreeEntry[] = []
   const walk = (e: TreeEntry) => {
@@ -89,7 +77,6 @@ export const mountIngest: Panel = (el) => {
   }
   walk(tree.tree)
 
-  // ── Live: fold (pure) ───────────────────────────────────────
   const folded = fold(tree)
   const ir = folded.ir
 
@@ -102,7 +89,7 @@ export const mountIngest: Panel = (el) => {
         <div class="card">
           <h2>① categorize <span class="badge live"><span class="d"></span>live</span></h2>
           <p>Pure: file path → category. Precedence: exact name → test-infix → dir hint → extension.</p>
-          <div style="margin-top:10px" class="kv">
+          <div style="margin-top:12px" class="kv">
             ${[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([cat, n]) => `
               <dt><span style="color:${CAT_COLORS[cat] ?? '#6b7280'}">●</span> ${cat}</dt>
               <dd>${n} files</dd>
@@ -113,7 +100,7 @@ export const mountIngest: Panel = (el) => {
         <div class="card">
           <h2>② fold <span class="badge live"><span class="d"></span>live</span></h2>
           <p>Pure: RepoTree → LayoutIR × CategoryMap. Same tree → byte-identical IR, every time.</p>
-          <div style="margin-top:10px" class="kv">
+          <div style="margin-top:12px" class="kv">
             <dt>root</dt><dd>${ir.root.id}</dd>
             <dt>top-level</dt><dd>${ir.root.children.length} sections</dd>
             <dt>breakpoints</dt><dd>${ir.breakpoints.length} (${ir.breakpoints.map(b => b.name).join(', ') || 'none'})</dd>

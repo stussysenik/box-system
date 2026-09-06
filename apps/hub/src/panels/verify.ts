@@ -1,13 +1,3 @@
-// ============================================================
-// BOX SYSTEM — Verify Loop panel
-//
-// LIVE core + CLI for the full loop. The pure part of verify —
-// deriveSuggestions — runs live in-browser: audit the page DOM,
-// feed violations to deriveSuggestions, show fix instructions.
-// The headless render (renderAndAudit) needs Chromium — the
-// exact command is shown for that path.
-// ============================================================
-
 import { auditLayout } from '@box-system/telemetry'
 import { deriveSuggestions } from '@box-system/verify/browser'
 import type { Panel } from './landing.js'
@@ -21,12 +11,12 @@ export const mountVerify: Panel = (el) => {
       <div class="card">
         <h2>Live loop <span class="badge live"><span class="d"></span>live</span></h2>
         <p>Audit this page's real DOM and surface fix instructions — no node process, no reload.</p>
-        <div class="row" style="margin-top:10px">
+        <div class="row" style="margin-top:12px">
           <button class="btn" id="verify-run">▶ audit live DOM + suggest fixes</button>
           <span class="spacer"></span>
           <span id="verify-state" class="muted small"></span>
         </div>
-        <div id="verify-results" style="margin-top:14px"></div>
+        <div id="verify-results" style="margin-top:16px"></div>
       </div>
 
       <div class="card">
@@ -89,11 +79,11 @@ npx tsx scripts/verify.ts App.box --agent</pre>
       ${suggestions.map(s => `
         <div style="margin-top:10px">
           <span class="badge" style="color:${
-            s.kind === 'overflow' ? '#fca5a5' : s.kind === 'overlap' ? '#fcd34d' : '#c4b5fd'
+            s.kind === 'overflow' ? '#dc2626' : s.kind === 'overlap' ? '#d97706' : '#7c3aed'
           };border-color:currentColor;background:transparent">${s.kind}</span>
           <span class="mono small">${escapeHtml(s.element)}</span>
           <div class="muted small" style="margin-top:4px">${escapeHtml(s.problem)}</div>
-          <div class="small" style="margin-top:2px;color:#a78bfa">→ ${escapeHtml(s.instruction)}</div>
+          <div class="small" style="margin-top:2px;color:#7c3aed">→ ${escapeHtml(s.instruction)}</div>
         </div>
       `).join('')}
     `

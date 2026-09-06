@@ -4,15 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --parallel -r --filter './packages/*' dev",
-    "dev:all": "pnpm --parallel -r dev",
-    "dev:hub": "pnpm --filter @box-system/hub dev",
+    "dev": "concurrently --names core,telemetry,verify,vite,ingest,hub --prefix-colors blue,cyan,magenta,yellow,green,white --kill-others-on-fail -c color \"pnpm -F @box-system/core dev\" \"pnpm -F @box-system/telemetry dev\" \"pnpm -F @box-system/verify dev\" \"pnpm -F @box-system/vite dev\" \"pnpm -F @box-system/ingest dev\" \"pnpm -F @box-system/hub dev\"",
+    "dev:packages": "concurrently --names core,telemetry,verify,vite,ingest --prefix-colors blue,cyan,magenta,yellow,green --kill-others-on-fail \"pnpm -F @box-system/core dev\" \"pnpm -F @box-system/telemetry dev\" \"pnpm -F @box-system/verify dev\" \"pnpm -F @box-system/vite dev\" \"pnpm -F @box-system/ingest dev\"",
+    "dev:hub": "pnpm -F @box-system/hub dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
+    "concurrently": "^10.0.5",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"

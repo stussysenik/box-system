@@ -1,12 +1,3 @@
-// ============================================================
-// BOX SYSTEM — Telemetry Auditor panel
-//
-// LIVE. Runs auditLayout() against the LIVE hub DOM (the real
-// box-engine nodes you're looking at) and surfaces the report:
-// element geometry, violations, and the compact serialized form
-// that gets piped to an AI agent.
-// ============================================================
-
 import { auditLayout, serializeReport } from '@box-system/telemetry'
 import type { Panel } from './landing.js'
 
@@ -16,13 +7,13 @@ export const mountTelemetry: Panel = (el) => {
       <h1>Telemetry Auditor</h1>
       <p class="lead">Reads live DOM geometry; detects overflow, overlap, clip. Runs in &lt;2ms, no build step.</p>
 
-      <div class="row" style="margin-bottom:14px">
+      <div class="row" style="margin-bottom:16px">
         <button class="btn" id="tel-run">▶ audit live DOM now</button>
         <span class="spacer"></span>
         <span class="muted small">audits every <code>data-box-id</code> node in this page</span>
       </div>
 
-      <div class="grid cols-3" id="tel-stats" style="margin-bottom:14px"></div>
+      <div class="grid cols-3" id="tel-stats" style="margin-bottom:16px"></div>
 
       <div class="grid cols-2">
         <div class="card">
@@ -31,7 +22,7 @@ export const mountTelemetry: Panel = (el) => {
         </div>
         <div class="card">
           <h2>Serialized (agent payload)</h2>
-          <pre id="tel-json">click “audit live DOM now”</pre>
+          <pre id="tel-json">click "audit live DOM now"</pre>
         </div>
       </div>
     </div>
@@ -55,12 +46,12 @@ export const mountTelemetry: Panel = (el) => {
       violations.innerHTML = `<div class="status ok"><span class="dot"></span><span>No violations — layout is clean.</span></div>`
     } else {
       violations.innerHTML = report.violations.map(v => `
-        <div style="margin-bottom:8px">
+        <div style="margin-bottom:10px">
           <span class="badge" style="color:${
-            v.type === 'overflow' ? '#fca5a5' : v.type === 'overlap' ? '#fcd34d' : '#c4b5fd'
+            v.type === 'overflow' ? '#dc2626' : v.type === 'overlap' ? '#d97706' : '#7c3aed'
           };border-color:currentColor;background:transparent">${v.type}</span>
           <span class="mono small">${v.element}</span>
-          <div class="muted small" style="margin-top:2px">${escapeHtml(v.detail)}</div>
+          <div class="muted small" style="margin-top:4px">${escapeHtml(v.detail)}</div>
         </div>
       `).join('')
     }
